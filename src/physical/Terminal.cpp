@@ -29,8 +29,26 @@
 
 namespace wanhive {
 
-Terminal::Terminal(int fd, bool release) :
-		release { release } {
+Terminal::Terminal() noexcept {
+
+}
+
+Terminal::Terminal(int fd) {
+	open(fd);
+}
+
+Terminal::Terminal(const char *path, int flags) {
+	open(path, flags);
+}
+
+Terminal::~Terminal() {
+	try {
+		restore();
+	} catch (...) {
+	}
+}
+
+void Terminal::open(int fd) {
 	try {
 		if (test(fd)) {
 			File::set(fd);
@@ -44,8 +62,7 @@ Terminal::Terminal(int fd, bool release) :
 	}
 }
 
-Terminal::Terminal(const char *path, int flags) :
-		release { false } {
+void Terminal::open(const char *path, int flags) {
 	try {
 		File::open(path, flags);
 		if (test(File::get())) {
@@ -59,15 +76,12 @@ Terminal::Terminal(const char *path, int flags) :
 	}
 }
 
-Terminal::~Terminal() {
-	try {
-		restore();
-	} catch (...) {
-	}
+int Terminal::release() noexcept {
+	return File::release();
+}
 
-	if (release) {
-		File::release();
-	}
+bool Terminal::close() noexcept {
+	return File::close();
 }
 
 void Terminal::getAttribute(TerminalConfig &tc) const {

@@ -32,6 +32,10 @@ namespace wanhive {
 class SMBus: protected I2C {
 public:
 	/**
+	 * Constructor: creates an uninitialized instance.
+	 */
+	SMBus() noexcept;
+	/**
 	 * Constructor: opens a device.
 	 * @param bus adapter's identifier
 	 * @param address device's 7-bit address

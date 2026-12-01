@@ -33,6 +33,10 @@ namespace wanhive {
 class UART: protected Terminal {
 public:
 	/**
+	 * Constructor: creates an uninitialized instance.
+	 */
+	UART() noexcept;
+	/**
 	 * Constructor: opens an UART device.
 	 * @param path device's pathname
 	 * @param cfg device's configuration data
@@ -42,6 +46,18 @@ public:
 	 * Destructor: restores the device's configuration.
 	 */
 	~UART();
+	//-----------------------------------------------------------------
+	/**
+	 * Opens an UART device.
+	 * @param path device's pathname
+	 * @param cfg device's configuration data
+	 */
+	void open(const char *path, const UARTConfig &cfg);
+	/**
+	 * Closes the device.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
 private:
 	void configure(const UARTConfig &cfg) const;
 };

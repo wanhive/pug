@@ -78,14 +78,16 @@ wanhive::SPIMode getMode(uint32_t mode) noexcept {
 
 namespace wanhive {
 
+SPI::SPI() noexcept {
+
+}
+
 SPI::SPI(unsigned int bus, unsigned int device) {
-	char buf[64];
-	open(pathName(bus, device, buf, sizeof(buf)));
+	open(bus, device);
 }
 
 SPI::SPI(unsigned int bus, unsigned int device, const SPIConfig &cfg) {
-	char buf[64];
-	open(pathName(bus, device, buf, sizeof(buf)), cfg);
+	open(bus, device, cfg);
 }
 
 SPI::SPI(const char *path) {
@@ -98,6 +100,78 @@ SPI::SPI(const char *path, const SPIConfig &cfg) {
 
 SPI::~SPI() {
 
+}
+
+void SPI::open(unsigned int bus, unsigned int device) {
+	char buf[64];
+	open(pathName(bus, device, buf, sizeof(buf)));
+}
+
+void SPI::open(unsigned int bus, unsigned int device, const SPIConfig &cfg) {
+	char buf[64];
+	open(pathName(bus, device, buf, sizeof(buf)), cfg);
+}
+
+void SPI::open(const char *path) {
+	try {
+		File::open(path, O_RDWR);
+		FStat stat(File::get());
+		if (!(stat.isCharSpecialFile() && stat.majorDeviceId() == SPI_MAJOR)) {
+			throw Exception(EX_OPERATION);
+		}
+	} catch (const BaseException &e) {
+		File::close();
+		throw;
+	}
+}
+
+void SPI::open(const char *path, const SPIConfig &cfg) {
+	try {
+		open(path);
+		setConfiguration(cfg);
+	} catch (BaseException &e) {
+		File::close();
+		throw;
+	}
+}
+
+bool SPI::close() noexcept {
+	return File::close();
+}
+
+void SPI::getConfiguration(SPIConfig &cfg) const {
+	uint32_t mode = 0;
+	uint8_t bits = 0;
+	uint32_t speed = 0;
+	if (::ioctl(File::get(), SPI_IOC_RD_MODE32, &mode) == -1) {
+		throw SystemException();
+	} else if (ioctl(File::get(), SPI_IOC_RD_BITS_PER_WORD, &bits) == -1) {
+		throw SystemException();
+	} else if (ioctl(File::get(), SPI_IOC_RD_MAX_SPEED_HZ, &speed) == -1) {
+		throw SystemException();
+	} else {
+		cfg.mode = getMode(mode);
+		cfg.flags = mode & ~SPI_MODE_X_MASK;
+		cfg.speed = speed;
+		cfg.bits = bits;
+	}
+}
+
+void SPI::setConfiguration(const SPIConfig &cfg) const {
+	uint32_t speed = cfg.speed;
+	uint8_t bits = cfg.bits;
+	uint32_t mode = (cfg.flags & SPI_MODE_USER_MASK);
+	mode &= ~SPI_MODE_X_MASK;
+	mode |= getMode(cfg.mode);
+	if (::ioctl(File::get(), SPI_IOC_WR_MODE32, &mode) == -1) {
+		throw SystemException();
+	} else if (::ioctl(File::get(), SPI_IOC_WR_BITS_PER_WORD, &bits) == -1) {
+		throw SystemException();
+	} else if (::ioctl(File::get(), SPI_IOC_WR_MAX_SPEED_HZ, &speed) == -1) {
+		throw SystemException();
+	} else {
+		//success
+	}
 }
 
 void SPI::transfer(const void *tx, unsigned int txBytes, void *rx,
@@ -151,65 +225,6 @@ void SPI::transfer(const void *tx, void *rx, unsigned int bytes) const {
 		throw SystemException();
 	} else {
 		return;
-	}
-}
-
-void SPI::getConfiguration(SPIConfig &cfg) const {
-	uint32_t mode = 0;
-	uint8_t bits = 0;
-	uint32_t speed = 0;
-	if (::ioctl(File::get(), SPI_IOC_RD_MODE32, &mode) == -1) {
-		throw SystemException();
-	} else if (ioctl(File::get(), SPI_IOC_RD_BITS_PER_WORD, &bits) == -1) {
-		throw SystemException();
-	} else if (ioctl(File::get(), SPI_IOC_RD_MAX_SPEED_HZ, &speed) == -1) {
-		throw SystemException();
-	} else {
-		cfg.mode = getMode(mode);
-		cfg.flags = mode & ~SPI_MODE_X_MASK;
-		cfg.speed = speed;
-		cfg.bits = bits;
-	}
-}
-
-void SPI::setConfiguration(const SPIConfig &cfg) const {
-	uint32_t speed = cfg.speed;
-	uint8_t bits = cfg.bits;
-	uint32_t mode = (cfg.flags & SPI_MODE_USER_MASK);
-	mode &= ~SPI_MODE_X_MASK;
-	mode |= getMode(cfg.mode);
-	if (::ioctl(File::get(), SPI_IOC_WR_MODE32, &mode) == -1) {
-		throw SystemException();
-	} else if (::ioctl(File::get(), SPI_IOC_WR_BITS_PER_WORD, &bits) == -1) {
-		throw SystemException();
-	} else if (::ioctl(File::get(), SPI_IOC_WR_MAX_SPEED_HZ, &speed) == -1) {
-		throw SystemException();
-	} else {
-		//success
-	}
-}
-
-void SPI::open(const char *path) {
-	try {
-		File::open(path, O_RDWR);
-
-		FStat stat(File::get());
-		if (!(stat.isCharSpecialFile() && stat.majorDeviceId() == SPI_MAJOR)) {
-			throw Exception(EX_OPERATION);
-		}
-	} catch (const BaseException &e) {
-		File::close();
-		throw;
-	}
-}
-
-void SPI::open(const char *path, const SPIConfig &cfg) {
-	try {
-		open(path);
-		setConfiguration(cfg);
-	} catch (BaseException &e) {
-		File::close();
-		throw;
 	}
 }
 

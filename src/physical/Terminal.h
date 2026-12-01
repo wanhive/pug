@@ -33,23 +33,47 @@ namespace wanhive {
 class Terminal: protected File {
 public:
 	/**
-	 * Constructor: assigns a terminal file descriptor.
-	 * @param fd terminal file descriptor
-	 * @param release true if the file descriptor should not be closed when the
-	 * destructor is called, false otherwise.
+	 * Constructor: creates an uninitialized instance.
 	 */
-	Terminal(int fd, bool release = true);
+	Terminal() noexcept;
+	/**
+	 * Constructor: assigns a terminal file descriptor.
+	 * @param fd file descriptor
+	 */
+	Terminal(int fd);
 	/**
 	 * Constructor: opens a terminal device.
 	 * @param path terminal device's pathname
 	 * @param flags operation flags (see File::open())
 	 */
-	Terminal(const char *path, int flags = (O_RDWR | O_NOCTTY));
+	Terminal(const char *path, int flags = OPEN_FLAGS);
 	/**
 	 * Destructor: restores the device's configuration and closes the associated
 	 * file descriptor.
 	 */
 	~Terminal();
+	//-----------------------------------------------------------------
+	/**
+	 * Assigns a terminal file descriptor.
+	 * @param fd file descriptor
+	 */
+	void open(int fd);
+	/**
+	 * Opens a terminal device.
+	 * @param path terminal device's pathname
+	 * @param flags operation flags (see File::open())
+	 */
+	void open(const char *path, int flags);
+	/**
+	 * Releases ownership of the managed file descriptor.
+	 * @return file descriptor
+	 */
+	int release() noexcept;
+	/**
+	 * Closes the terminal device.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
 	//-----------------------------------------------------------------
 	/**
 	 * Wrapper for tcgetattr(3): Reads terminal device's configuration.
@@ -117,8 +141,10 @@ public:
 	 * @return true if terminal, false otherwise
 	 */
 	static bool test(int fd) noexcept;
+public:
+	/*! Default flags for opening a terminal device */
+	static constexpr int OPEN_FLAGS = (O_RDWR | O_NOCTTY);
 private:
-	const bool release;
 	TerminalConfig original;
 };
 

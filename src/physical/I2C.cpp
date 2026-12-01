@@ -48,19 +48,20 @@ const char* pathName(unsigned id, char *buffer, unsigned size) {
 
 namespace wanhive {
 
+I2C::I2C() noexcept {
+
+}
+
 I2C::I2C(unsigned int bus) {
-	char path[64];
-	open(pathName(bus, path, sizeof(path)));
+	open(bus);
 }
 
 I2C::I2C(unsigned int bus, unsigned int address) {
-	char buf[64];
-	open(pathName(bus, buf, sizeof(buf)), { address, false, false });
+	open(bus, address);
 }
 
 I2C::I2C(unsigned int bus, const I2CDevice &device) {
-	char buf[64];
-	open(pathName(bus, buf, sizeof(buf)), device);
+	open(bus, device);
 }
 
 I2C::I2C(const char *path) {
@@ -68,7 +69,7 @@ I2C::I2C(const char *path) {
 }
 
 I2C::I2C(const char *path, unsigned int address) {
-	open(path, { address, false, false });
+	open(path, address);
 }
 
 I2C::I2C(const char *path, const I2CDevice &device) {
@@ -79,40 +80,19 @@ I2C::~I2C() {
 
 }
 
-unsigned long I2C::capabilities() const noexcept {
-	return functions;
+void I2C::open(unsigned int bus) {
+	char path[64];
+	open(pathName(bus, path, sizeof(path)));
 }
 
-void I2C::select(unsigned int address) const {
-	select( { address, false, false });
+void I2C::open(unsigned int bus, unsigned int address) {
+	char buf[64];
+	open(pathName(bus, buf, sizeof(buf)), { address, false, false });
 }
 
-void I2C::select(const I2CDevice &device) const {
-	if (::ioctl(File::get(), I2C_TENBIT, (device.tenbit ? 1 : 0)) == -1) {
-		throw SystemException();
-	} else if (::ioctl(File::get(), I2C_PEC, (device.pec ? 1 : 0)) == -1) {
-		throw SystemException();
-	} else if (::ioctl(File::get(), I2C_SLAVE, device) == -1) {
-		throw SystemException();
-	} else {
-		//success
-	}
-}
-
-void I2C::resetAll() const {
-	unsigned char command = 0x06;
-	i2c_rdwr_ioctl_data data;
-	i2c_msg msg;
-	msg.addr = 0x0;
-	msg.flags = 0;
-	msg.len = 1;
-	msg.buf = &command;
-	data.msgs = &msg;
-	data.nmsgs = 1;
-
-	if (::ioctl(File::get(), I2C_RDWR, &data) == -1) {
-		throw SystemException();
-	}
+void I2C::open(unsigned int bus, const I2CDevice &device) {
+	char buf[64];
+	open(pathName(bus, buf, sizeof(buf)), device);
 }
 
 void I2C::open(const char *path) {
@@ -133,6 +113,10 @@ void I2C::open(const char *path) {
 	}
 }
 
+void I2C::open(const char *path, unsigned int address) {
+	open(path, { address, false, false });
+}
+
 void I2C::open(const char *path, const I2CDevice &device) {
 	try {
 		open(path);
@@ -140,6 +124,49 @@ void I2C::open(const char *path, const I2CDevice &device) {
 	} catch (const BaseException &e) {
 		File::close();
 		throw;
+	}
+}
+
+bool I2C::close() noexcept {
+	return File::close();
+}
+
+void I2C::select(unsigned int address) const {
+	select( { address, false, false });
+}
+
+void I2C::select(const I2CDevice &device) const {
+	if (::ioctl(File::get(), I2C_TENBIT, (device.tenbit ? 1 : 0)) == -1) {
+		throw SystemException();
+	} else if (::ioctl(File::get(), I2C_PEC, (device.pec ? 1 : 0)) == -1) {
+		throw SystemException();
+	} else if (::ioctl(File::get(), I2C_SLAVE, device) == -1) {
+		throw SystemException();
+	} else {
+		//success
+	}
+}
+
+unsigned long I2C::capabilities() const noexcept {
+	return functions;
+}
+
+void I2C::generalCallReset() const {
+	constexpr unsigned char address = 0x00;
+	unsigned char command = 0x06;
+
+	i2c_msg msg { };
+	msg.addr = address;
+	msg.flags = 0; // Use I2C_M_IGNORE_NAK if devices may not ACK general calls
+	msg.len = 1;
+	msg.buf = &command;
+
+	i2c_rdwr_ioctl_data data { };
+	data.msgs = &msg;
+	data.nmsgs = 1;
+
+	if (::ioctl(File::get(), I2C_RDWR, &data) == -1) {
+		throw SystemException();
 	}
 }
 

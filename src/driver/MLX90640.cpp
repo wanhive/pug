@@ -117,7 +117,7 @@ void MLX90640::reset() {
 	auto control = readReg(REG_CTRL);
 	control |= mask;
 	writeReg(REG_CTRL, control);
-	I2C::resetAll();
+	I2C::generalCallReset();
 	control = readReg(REG_CTRL);
 	if ((control & mask) != 0) {
 		throw Exception(EX_OPERATION);

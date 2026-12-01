@@ -90,13 +90,26 @@ void setBlockingMode(wanhive::TerminalConfig &tc, bool block) noexcept {
 
 namespace wanhive {
 
+UART::UART() noexcept {
+
+}
+
 UART::UART(const char *path, const UARTConfig &cfg) :
-		Terminal(path, (O_RDWR | O_NOCTTY | (cfg.block ? 0 : O_NONBLOCK))) {
+		Terminal { path, (OPEN_FLAGS | (cfg.block ? 0 : O_NONBLOCK)) } {
 	configure(cfg);
 }
 
 UART::~UART() {
 
+}
+
+void UART::open(const char *path, const UARTConfig &cfg) {
+	Terminal::open(path, (OPEN_FLAGS | (cfg.block ? 0 : O_NONBLOCK)));
+	configure(cfg);
+}
+
+bool UART::close() noexcept {
+	return Terminal::close();
 }
 
 void UART::configure(const UARTConfig &cfg) const {

@@ -30,6 +30,10 @@ extern "C" {
 
 namespace wanhive {
 
+SMBus::SMBus() noexcept {
+
+}
+
 SMBus::SMBus(unsigned int bus, unsigned int address) :
 		I2C(bus, address) {
 

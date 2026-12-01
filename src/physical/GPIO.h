@@ -34,7 +34,7 @@ namespace wanhive {
 class GPIO {
 public:
 	/**
-	 * Default constructor: doesn't open a gpio device.
+	 * Constructor: creates an uninitialized instance.
 	 */
 	GPIO() noexcept;
 	/**
@@ -48,7 +48,7 @@ public:
 	 */
 	GPIO(unsigned int id);
 	/**
-	 * Destructor: closes all the file descriptors.
+	 * Destructor: closes all file descriptors.
 	 */
 	~GPIO();
 	//-----------------------------------------------------------------
@@ -63,34 +63,32 @@ public:
 	 */
 	void open(unsigned int id);
 	/**
-	 * Closes the open file descriptors associated with the gpio device and the
-	 * gpio lines (see GPIO::open() and GPIO::openLine()).
+	 * Closes all the open file descriptors.
 	 */
 	void close() noexcept;
 	/**
-	 * Returns the number of lines associated with the open gpio device.
+	 * Returns the number of gpio lines.
 	 * @return lines count
 	 */
 	unsigned int getLinesCount() const noexcept;
 	/**
-	 * Fetches a gpio line's configuration (doesn't open the line).
-	 * @param offset index of the gpio line
-	 * @param config object for storing the line configuration information
+	 * Fetches a gpio line's configuration without opening it.
+	 * @param offset gpio line's index
+	 * @param config stores the configuration data
 	 */
 	void getLineConfiguration(unsigned int offset, LineConfig &config) const;
 	//-----------------------------------------------------------------
 	/**
-	 * Opens a gpio line (closes and replaces any existing descriptor on
-	 * success). Call GPIO::closeLine() to close a line.
+	 * Opens a gpio line.
 	 * @param offset gpio line's index
 	 * @param config gpio line's configuration
-	 * @return anonymous file handle of the gpio line
+	 * @return gpio line's anonymous file handle
 	 */
 	int openLine(unsigned int offset, const LineConfig &config);
 	/**
 	 * Updates an open gpio line's configuration.
 	 * @param offset gpio line's index
-	 * @param config the new configuration
+	 * @param config configuration data
 	 */
 	void configureLine(unsigned int offset, const LineConfig &config) const;
 	/**
@@ -103,10 +101,10 @@ public:
 	 */
 	void closeLines() noexcept;
 	/**
-	 * Returns file descriptor associated with the given gpio line. Do not close
-	 * the descriptor with close() system call, use GPIO::closeLine() instead.
+	 * Returns the file descriptor associated with a gpio line. Do not use
+	 * the close(2) system call to close this descriptor.
 	 * @param offset gpio line's index
-	 * @return anonymous file handle of the gpio line, -1 on error
+	 * @return gpio line's anonymous file handle, -1 on error
 	 */
 	int getLine(unsigned int offset) const noexcept;
 	/**
@@ -116,9 +114,9 @@ public:
 	 */
 	bool read(unsigned int offset) const;
 	/**
-	 * Reads a GPIO line event.
-	 * @param offset gpio line's offset
-	 * @param event stores the reported event
+	 * Reads an open gpio line's event.
+	 * @param offset gpio line's index
+	 * @param event stores the event
 	 * @param ts stores the timestamp
 	 */
 	void readEvent(unsigned int offset, LineEvent &event,
@@ -136,7 +134,7 @@ public:
 	void printInfo() const noexcept;
 	/**
 	 * For debugging: prints the line configuration.
-	 * @param config the line configuration
+	 * @param config line configuration data
 	 */
 	static void printConfiguration(const LineConfig &config) noexcept;
 private:

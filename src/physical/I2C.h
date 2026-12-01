@@ -44,6 +44,10 @@ struct I2CDevice {
 class I2C: protected File {
 public:
 	/**
+	 * Constructor: creates an uninitialized instance.
+	 */
+	I2C() noexcept;
+	/**
 	 * Constructor: opens an i2c adapter (doesn't open a device).
 	 * @param bus adapter's identifier
 	 */
@@ -81,11 +85,47 @@ public:
 	 * Destructor
 	 */
 	~I2C();
+	//-----------------------------------------------------------------
 	/**
-	 * Returns adapter's capabilities.
-	 * @return bitmap of adapter's capabilities
+	 * Opens an i2c adapter (doesn't open a device).
+	 * @param bus adapter's identifier
 	 */
-	unsigned long capabilities() const noexcept;
+	void open(unsigned int bus);
+	/**
+	 * Opens an i2c device.
+	 * @param bus adapter's identifier
+	 * @param address device's 7-bit address
+	 */
+	void open(unsigned int bus, unsigned int address);
+	/**
+	 * Opens an i2c device.
+	 * @param bus adapter's identifier
+	 * @param device device's specification
+	 */
+	void open(unsigned int bus, const I2CDevice &device);
+	/**
+	 * Opens an i2c adapter (doesn't open a device).
+	 * @param path adapter's pathname
+	 */
+	void open(const char *path);
+	/**
+	 * Opens an i2c device.
+	 * @param path adapter's pathname
+	 * @param address device's 7-bit address
+	 */
+	void open(const char *path, unsigned int address);
+	/**
+	 * Opens an i2c device.
+	 * @param path adapter's pathname
+	 * @param device device's properties
+	 */
+	void open(const char *path, const I2CDevice &device);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
 	/**
 	 * Selects a device for communication.
 	 * @param address device's 7-bit address
@@ -96,13 +136,16 @@ public:
 	 * @param device device's properties
 	 */
 	void select(const I2CDevice &device) const;
+	//-----------------------------------------------------------------
+	/**
+	 * Returns adapter's capabilities.
+	 * @return bitmap of adapter's capabilities
+	 */
+	unsigned long capabilities() const noexcept;
 	/**
 	 * Sends out the general-call reset command.
 	 */
-	void resetAll() const;
-private:
-	void open(const char *path);
-	void open(const char *path, const I2CDevice &device);
+	void generalCallReset() const;
 private:
 	unsigned long functions { };
 };

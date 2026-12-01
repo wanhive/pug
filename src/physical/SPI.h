@@ -51,6 +51,10 @@ struct SPIConfig {
 class SPI: protected File {
 public:
 	/**
+	 * Constructor: creates an uninitialized instance.
+	 */
+	SPI() noexcept;
+	/**
 	 * Constructor: opens SPI device.
 	 * @param bus bus identifier
 	 * @param device chip selector
@@ -80,6 +84,47 @@ public:
 	~SPI();
 	//-----------------------------------------------------------------
 	/**
+	 * Opens SPI device.
+	 * @param bus bus identifier
+	 * @param device chip selector
+	 */
+	void open(unsigned int bus, unsigned int device);
+	/**
+	 * Opens and configures SPI device.
+	 * @param bus bus identifier
+	 * @param device chip selector
+	 * @param cfg configuration data
+	 */
+	void open(unsigned int bus, unsigned int device, const SPIConfig &cfg);
+	/**
+	 * Opens SPI device.
+	 * @param path adapter's pathname
+	 */
+	void open(const char *path);
+	/**
+	 * Opens and configures SPI device.
+	 * @param path adapter's pathname
+	 * @param cfg configuration data
+	 */
+	void open(const char *path, const SPIConfig &cfg);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
+	/**
+	 * Returns adapter's configuration.
+	 * @param config stores the configuration data
+	 */
+	void getConfiguration(SPIConfig &config) const;
+	/**
+	 * Updates adapter's configuration.
+	 * @param config new configuration data
+	 */
+	void setConfiguration(const SPIConfig &config) const;
+	//-----------------------------------------------------------------
+	/**
 	 * Writes data to a device and then reads data from it (in that order).
 	 * @param tx outgoing data buffer
 	 * @param txBytes number of bytes to write
@@ -96,20 +141,6 @@ public:
 	 * @param bytes number of bytes to transfer
 	 */
 	void transfer(const void *tx, void *rx, unsigned int bytes) const;
-	//-----------------------------------------------------------------
-	/**
-	 * Returns adapter's configuration.
-	 * @param config stores the configuration data
-	 */
-	void getConfiguration(SPIConfig &config) const;
-	/**
-	 * Updates adapter's configuration.
-	 * @param config new configuration data
-	 */
-	void setConfiguration(const SPIConfig &config) const;
-private:
-	void open(const char *path);
-	void open(const char *path, const SPIConfig &cfg);
 };
 
 } /* namespace wanhive */

@@ -78,6 +78,7 @@
 namespace {
 
 constexpr uint16_t EEPROM_ADDR = (0x2400);
+constexpr uint16_t EEPROM_CTRL = (0x240C);
 constexpr uint16_t FRAME_ADDR = (0x0400);
 constexpr uint16_t AUX_ADDR = (0x0700);
 constexpr uint16_t REG_STATUS = (0x8000);
@@ -113,16 +114,18 @@ void MLX90640::setup() {
 }
 
 void MLX90640::reset() {
-	constexpr uint16_t mask = (1UL << (15));
-	auto control = readReg(REG_CTRL);
-	control |= mask;
+	//Restore control register 1 from EEPROM
+	auto control = readReg(EEPROM_CTRL);
+	if (control == 0x0000 || control == 0xFFFF) {
+		control = CTRL_DEFAULT;
+	}
 	writeReg(REG_CTRL, control);
-	I2C::generalCallReset();
-	control = readReg(REG_CTRL);
-	if ((control & mask) != 0) {
-		throw Exception(EX_OPERATION);
+	if (readReg(REG_CTRL) != control) {
+		throw Exception(EX_STATE);
 	}
 
+	//Reset status flags
+	writeReg(REG_STATUS, 0x0030);
 	Timer::sleep(1000);
 }
 

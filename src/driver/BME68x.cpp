@@ -452,7 +452,7 @@ void BME68x::setup() {
 	if (dev.chip == CHIP_ID) {
 		/* Read variant ID information register */
 		dev.variant = SMBus::readByte(BME68X_REG_VARIANT_ID);
-		dev.baseline = 25;
+		dev.ambient = 25;
 		calibrate();
 	} else {
 		throw Exception(EX_RESOURCE);
@@ -632,7 +632,7 @@ unsigned int BME68x::getMeasurementDuration(BME68XMode mode,
 }
 
 void BME68x::setAmbientTemperature(char temperature) noexcept {
-	dev.baseline = temperature;
+	dev.ambient = temperature;
 }
 
 bool BME68x::getData(BME68xData &data) const {
@@ -1125,7 +1125,7 @@ unsigned char BME68x::calculateHeaterResistance(
 		temperature = 400;
 	}
 
-	var1 = (((int32_t) dev.baseline * calib.gas.par_g3) / 1000) * 256;
+	var1 = (((int32_t) dev.ambient * calib.gas.par_g3) / 1000) * 256;
 	var2 = (calib.gas.par_g1 + 784)
 			* (((((calib.gas.par_g2 + 154009) * temperature * 5) / 100)
 					+ 3276800) / 10);

@@ -313,7 +313,7 @@ private:
 	struct {
 		unsigned char chip;
 		unsigned char variant;
-		char baseline;
+		char ambient;
 	} dev;
 
 	struct {

@@ -169,7 +169,7 @@ struct BME69xData {
 		/*! Gas wait period */
 		unsigned char period;
 		/*! Intermediate temperature co-efficient */
-		unsigned int tco;
+		long long tco;
 	} meta;
 
 	/*! Temperature in degree celsius x100 */
@@ -275,9 +275,8 @@ private:
 	void readAllFieldData(BME69xData *(&data)[3]) const;
 	void sortSensorData(unsigned lowIndex, unsigned highIndex,
 			BME69xData *field[]) const noexcept;
-	short calcTemperature(unsigned int eaw, unsigned int &tCoeff) const noexcept;
-	unsigned int calcPressure(unsigned int raw,
-			unsigned int tCoeff) const noexcept;
+	short calcTemperature(unsigned int raw, long long &tCoeff) const noexcept;
+	unsigned int calcPressure(unsigned int raw, long long tCoeff) const noexcept;
 	unsigned int calcHumidity(unsigned short raw,
 			short temperature) const noexcept;
 	unsigned int calcGasResistance(unsigned short raw,
@@ -303,7 +302,7 @@ private:
 	struct {
 		unsigned char chip;
 		unsigned char variant;
-		char baseline;
+		char ambient;
 	} dev;
 
 	struct {

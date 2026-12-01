@@ -66,6 +66,13 @@
 #define BME69X_PERIOD_POLL                        UINT32_C(10000)
 #endif
 
+/* Macros to calculate temperature*/
+#define BME69X_TEMPADC_SCALE                      256U
+#define BME69X_TEMPCOMP_SCALE1                    262144UL
+#define BME69X_TEMPCOMP_SCALE2                    4294967296ULL
+#define BME69X_TEMPCOMP_SCALE3                    25U
+#define BME69X_TEMPCOMP_SCALE4                    16384UL
+
 /* Period for a soft reset */
 #define BME69X_PERIOD_RESET                       UINT32_C(10000)
 
@@ -170,58 +177,58 @@
 /* Coefficient T3 position */
 #define BME69X_IDX_DTK2_C                         (2)
 
-/* Coefficient P1 LSB position */
+/* Coefficient P5 LSB position */
 #define BME69X_IDX_S_C_LSB                        (4)
 
-/* Coefficient P1 MSB position */
+/* Coefficient P5 MSB position */
 #define BME69X_IDX_S_C_MSB                        (5)
 
-/* Coefficient P2 LSB position */
+/* Coefficient P6 LSB position */
 #define BME69X_IDX_TK1S_C_LSB                     (6)
 
-/* Coefficient P2 MSB position */
+/* Coefficient P6 MSB position */
 #define BME69X_IDX_TK1S_C_MSB                     (7)
 
-/* Coefficient P3 position */
+/* Coefficient P7 position */
 #define BME69X_IDX_TK2S_C                         (8)
 
-/* Coefficient TK3S position */
+/* Coefficient P8 position */
 #define BME69X_IDX_TK3S_C                         (9)
 
-/* Coefficient P4 LSB position */
+/* Coefficient P1 LSB position */
 #define BME69X_IDX_O_C_LSB                        (10)
 
-/* Coefficient P4 MSB position */
+/* Coefficient P1 MSB position */
 #define BME69X_IDX_O_C_MSB                        (11)
 
-/* Coefficient P5 LSB position */
+/* Coefficient P2 LSB position */
 #define BME69X_IDX_TK10_C_LSB                     (12)
 
-/* Coefficient P5 MSB position */
+/* Coefficient P2 MSB position */
 #define BME69X_IDX_TK10_C_MSB                     (13)
 
-/* Coefficient P7 position */
+/* Coefficient P3 position */
 #define BME69X_IDX_TK20_C                         (14)
 
-/* Coefficient P6 position */
+/* Coefficient P4 position */
 #define BME69X_IDX_TK30_C                         (15)
 
-/* Coefficient P8 LSB position */
+/* Coefficient P9 LSB position */
 #define BME69X_IDX_NLS_C_LSB                      (18)
 
-/* Coefficient P8 MSB position */
+/* Coefficient P9 MSB position */
 #define BME69X_IDX_NLS_C_MSB                      (19)
 
-/* Coefficient P9 LSB position */
+/* Coefficient P10 position */
 #define BME69X_IDX_TKNLS_C                        (20)
 
-/* Coefficient P10 position */
+/* Coefficient P11 position */
 #define BME69X_IDX_NLS3_C                         (21)
 
-/* Coefficient H2 MSB position */
+/* Coefficient H5 MSB position */
 #define BME69X_IDX_S_H_MSB                        (23)
 
-/* Coefficient H2 LSB position */
+/* Coefficient H5 LSB position */
 #define BME69X_IDX_S_H_LSB                        (24)
 
 /* Coefficient H1 LSB position */
@@ -230,13 +237,13 @@
 /* Coefficient H1 MSB position */
 #define BME69X_IDX_O_H_MSB                        (25)
 
-/* Coefficient H3 position */
+/* Coefficient H2 position */
 #define BME69X_IDX_TK10H_C                        (26)
 
 /* Coefficient H4 position */
 #define BME69X_IDX_par_h4                         (27)
 
-/* Coefficient H5 position */
+/* Coefficient H3 position */
 #define BME69X_IDX_par_h3                         (28)
 
 /* Coefficient H6 position */
@@ -445,7 +452,7 @@ void BME69x::setup() {
 	if (dev.chip == CHIP_ID) {
 		/* Read Variant ID */
 		dev.variant = SMBus::readByte(BME69X_REG_VARIANT_ID);
-		dev.baseline = 25;
+		dev.ambient = 25;
 		/* Get the Calibration data */
 		calibrate();
 	} else {
@@ -516,8 +523,6 @@ void BME69x::getConfiguration(BME69xConfig &conf) const {
 }
 
 void BME69x::setConfiguration(const BME69xConfig &conf) const {
-	uint8_t odr20 = 0, odr3 = 1;
-
 	/* Register data starting from BME69X_REG_CTRL_GAS_1(0x71) up to BME69X_REG_CONFIG(0x75) */
 	uint8_t reg_array[BME69X_LEN_CONFIG] = { 0x71, 0x72, 0x73, 0x74, 0x75 };
 	uint8_t data_array[BME69X_LEN_CONFIG] = { 0 };
@@ -528,7 +533,6 @@ void BME69x::setConfiguration(const BME69xConfig &conf) const {
 
 	/* Read the whole configuration and write it back once later */
 	SMBus::read(reg_array[0], BME69X_LEN_CONFIG, data_array);
-
 	data_array[4] = BME69X_SET_BITS(data_array[4], BME69X_FILTER, conf.filter);
 	data_array[3] = BME69X_SET_BITS(data_array[3], BME69X_OST,
 			conf.osr.temperature);
@@ -536,13 +540,6 @@ void BME69x::setConfiguration(const BME69xConfig &conf) const {
 			conf.osr.pressure);
 	data_array[1] = BME69X_SET_BITS_POS_0(data_array[1], BME69X_OSH,
 			conf.osr.humidity);
-	if (conf.standby != BME69X_SB_NONE) {
-		odr20 = conf.standby;
-		odr3 = 0;
-	}
-
-	data_array[4] = BME69X_SET_BITS(data_array[4], BME69X_ODR20, odr20);
-	data_array[0] = BME69X_SET_BITS(data_array[0], BME69X_ODR3, odr3);
 
 	writeRegisters(reg_array, data_array, BME69X_LEN_CONFIG);
 	if ((current_op_mode != BME69X_MODE_SLEEP)) {
@@ -626,7 +623,7 @@ unsigned int BME69x::getMeasurementDuration(BME69XMode mode,
 }
 
 void BME69x::setAmbientTemperature(char temperature) noexcept {
-	dev.baseline = temperature;
+	dev.ambient = temperature;
 }
 
 bool BME69x::getData(BME69xData &data) const {
@@ -767,6 +764,11 @@ void BME69x::readAllFieldData(BME69xData *(&data)[3]) const {
 		data[i]->meta.status |= buff[off + 16] & BME69X_GASM_VALID_MSK;
 		data[i]->meta.status |= buff[off + 16] & BME69X_HEAT_STAB_MSK;
 
+		/* Clamp gas_index to valid range [0,9] to prevent out-of-bounds access */
+		if (data[i]->meta.step > 9) {
+			data[i]->meta.step = 9;
+		}
+
 		data[i]->meta.idac = set_val[data[i]->meta.step];
 		data[i]->meta.resistance = set_val[10 + data[i]->meta.step];
 		data[i]->meta.period = set_val[20 + data[i]->meta.step];
@@ -801,7 +803,7 @@ void BME69x::sortSensorData(unsigned lowIndex, unsigned highIndex,
 }
 
 short BME69x::calcTemperature(unsigned int raw,
-		unsigned int &tCoeff) const noexcept {
+		long long &tCoeff) const noexcept {
 	int64_t partial_data1;
 	int64_t partial_data2;
 	int64_t partial_data3;
@@ -810,21 +812,25 @@ short BME69x::calcTemperature(unsigned int raw,
 	int64_t partial_data6;
 	int64_t tem_comp;
 
-	partial_data1 = (int64_t) (raw - (256U * calib.temp.par_t1));
-	partial_data2 = (int64_t) (partial_data1 * (int64_t) calib.temp.par_t2);
+	partial_data1 = (int64_t) (raw
+			- ((int64_t) BME69X_TEMPADC_SCALE * calib.temp.par_t1));
+	partial_data2 = (int64_t) (partial_data1 * calib.temp.par_t2);
 	partial_data3 = (int64_t) (partial_data1 * partial_data1);
-	partial_data4 = (int64_t) (partial_data3 * (int64_t) calib.temp.par_t3);
-	partial_data5 = (int64_t) ((int64_t) (partial_data2 * 262144UL)
-			+ partial_data4);
-	partial_data6 = (int64_t) (partial_data5 / 4294967296ULL);
-	tCoeff = (uint32_t) partial_data6;
-	tem_comp = (int64_t) ((partial_data6 * 25U) / 16384UL);
+	partial_data4 = (int64_t) (partial_data3 * calib.temp.par_t3);
+	partial_data5 =
+			(int64_t) ((int64_t) (partial_data2 * BME69X_TEMPCOMP_SCALE1)
+					+ partial_data4);
+	partial_data6 = (int64_t) ((int64_t) partial_data5
+			/ (int64_t) BME69X_TEMPCOMP_SCALE2);
+	tCoeff = (int64_t) partial_data6;
+	tem_comp = (int64_t) ((partial_data6 * BME69X_TEMPCOMP_SCALE3)
+			/ BME69X_TEMPCOMP_SCALE4);
 
 	return (int16_t) (tem_comp);
 }
 
 unsigned int BME69x::calcPressure(unsigned int raw,
-		unsigned int tCoeff) const noexcept {
+		long long tCoeff) const noexcept {
 	int64_t partial_data1;
 	int64_t partial_data2;
 	int64_t partial_data3;
@@ -836,7 +842,7 @@ unsigned int BME69x::calcPressure(unsigned int raw,
 	int64_t press_comp;
 	int64_t t_lin_64;
 
-	t_lin_64 = (int64_t) tCoeff;
+	t_lin_64 = tCoeff;
 
 	partial_data1 = t_lin_64 * t_lin_64;
 	partial_data2 = partial_data1 / 64;
@@ -883,7 +889,7 @@ unsigned int BME69x::calcHumidity(unsigned short raw,
 			- (calib.hum.par_h2 * var_H)) + 16384UL) / 32768UL)
 			* ((((((var_H * calib.hum.par_h4) / 1024UL)
 					* ((var_H * calib.hum.par_h3) / 2048UL + 32768UL)) / 1024UL)
-					+ 2097152ULL) * calib.hum.par_h5 + 8192UL) / 16384UL);
+					+ 2097152LL) * calib.hum.par_h5 + 8192UL) / 16384UL);
 
 	var_H = var_H
 			- (((((var_H / 32768UL) * (var_H / 32768UL)) / 128UL)
@@ -1083,7 +1089,7 @@ unsigned char BME69x::calculateHeaterResistance(
 		temp = 400;
 	}
 
-	var1 = (((int32_t) dev.baseline * calib.gas.par_g3) / 1000U) * 256; /* par_g1 */
+	var1 = (((int32_t) dev.ambient * calib.gas.par_g3) / 1000U) * 256; /* par_g1 */
 	var2 = (calib.gas.par_g1 + 784)
 			* (((((calib.gas.par_g2 + 154009UL) * temp * 5) / 100) + 3276800ULL)
 					/ 10); /* par_g2,

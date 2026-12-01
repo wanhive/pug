@@ -27,8 +27,8 @@
 
 namespace wanhive {
 
-TerminalConfig::TerminalConfig() {
-	::memset(&cfg, 0, sizeof(cfg));
+TerminalConfig::TerminalConfig() noexcept {
+
 }
 
 TerminalConfig::~TerminalConfig() {

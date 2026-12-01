@@ -62,7 +62,7 @@ public:
 	/**
 	 * Default constructor: zeroes out the configuration data.
 	 */
-	TerminalConfig();
+	TerminalConfig() noexcept;
 	/**
 	 * Destructor
 	 */
@@ -140,7 +140,7 @@ public:
 	 */
 	const termios* get() const noexcept;
 private:
-	termios cfg;
+	termios cfg { };
 };
 
 } /* namespace wanhive */

@@ -265,6 +265,11 @@ public:
 	 */
 	void setAmbientTemperature(char temperature) noexcept;
 	/**
+	 * Sets the steady-state temperature offset in degree celsius x100.
+	 * @param offset temperature offset
+	 */
+	void setOffset(int offset) noexcept;
+	/**
 	 * Returns sensor data in the forced mode.
 	 * @param data stores the sensor data
 	 * @return true if fresh data is available, false otherwise
@@ -314,6 +319,7 @@ private:
 		unsigned char chip;
 		unsigned char variant;
 		char ambient;
+		int offset;
 	} dev;
 
 	struct {

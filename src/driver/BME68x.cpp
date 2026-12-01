@@ -453,6 +453,7 @@ void BME68x::setup() {
 		/* Read variant ID information register */
 		dev.variant = SMBus::readByte(BME68X_REG_VARIANT_ID);
 		dev.ambient = 25;
+		dev.offset = 0;
 		calibrate();
 	} else {
 		throw Exception(EX_RESOURCE);
@@ -633,6 +634,10 @@ unsigned int BME68x::getMeasurementDuration(BME68XMode mode,
 
 void BME68x::setAmbientTemperature(char temperature) noexcept {
 	dev.ambient = temperature;
+}
+
+void BME68x::setOffset(int offset) noexcept {
+	dev.offset = offset;
 }
 
 bool BME68x::getData(BME68xData &data) const {
@@ -968,7 +973,8 @@ short BME68x::calculateTemperature(unsigned int raw, int &tCoeff) const noexcept
 	var2 = (var1 * (int32_t) calib.temp.par_t2) >> 11;
 	var3 = ((var1 >> 1) * (var1 >> 1)) >> 12;
 	var3 = ((var3) * ((int32_t) calib.temp.par_t3 << 4)) >> 14;
-	tCoeff = (int32_t) (var2 + var3);
+	// Scale: (offset * 5120) / 100
+	tCoeff = (int32_t) (var2 + var3) + (((int32_t) dev.offset * 512) / 10);
 	calc_temp = (int16_t) (((tCoeff * 5) + 128) >> 8);
 
 	/*lint -restore */

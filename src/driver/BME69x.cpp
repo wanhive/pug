@@ -453,6 +453,7 @@ void BME69x::setup() {
 		/* Read Variant ID */
 		dev.variant = SMBus::readByte(BME69X_REG_VARIANT_ID);
 		dev.ambient = 25;
+		dev.offset = 0;
 		/* Get the Calibration data */
 		calibrate();
 	} else {
@@ -624,6 +625,10 @@ unsigned int BME69x::getMeasurementDuration(BME69XMode mode,
 
 void BME69x::setAmbientTemperature(char temperature) noexcept {
 	dev.ambient = temperature;
+}
+
+void BME69x::setOffset(int offset) noexcept {
+	dev.offset = offset;
 }
 
 bool BME69x::getData(BME69xData &data) const {
@@ -822,8 +827,11 @@ short BME69x::calcTemperature(unsigned int raw,
 					+ partial_data4);
 	partial_data6 = (int64_t) ((int64_t) partial_data5
 			/ (int64_t) BME69X_TEMPCOMP_SCALE2);
-	tCoeff = (int64_t) partial_data6;
-	tem_comp = (int64_t) ((partial_data6 * BME69X_TEMPCOMP_SCALE3)
+	// Scale: (offset * 65536) / 100
+	tCoeff = (int64_t) partial_data6
+			+ (((int64_t) dev.offset * BME69X_TEMPCOMP_SCALE4)
+					/ BME69X_TEMPCOMP_SCALE3);
+	tem_comp = (int64_t) ((tCoeff * BME69X_TEMPCOMP_SCALE3)
 			/ BME69X_TEMPCOMP_SCALE4);
 
 	return (int16_t) (tem_comp);

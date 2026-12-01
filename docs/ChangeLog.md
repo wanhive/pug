@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Apply steady-state temperature offset in BME68x and BME69x drivers.
+- Update peripheral communication (I2C, SPI, UART) APIs.
+- Apply steady-state temperature offset in **BME68x** and **BME69x** drivers.
+
+### Fixed
+
+- **MLX90640** soft reset.
 
 ## [2.1.0] - 2026-11-11
 

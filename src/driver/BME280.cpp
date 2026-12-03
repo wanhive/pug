@@ -135,6 +135,65 @@
 /* To identify filter and standby settings selected by user */
 #define FILTER_STANDBY_SETTINGS  UINT8_C(0x18)
 
+namespace {
+
+wanhive::BME280Mode parseMode(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME280_MODE_SLEEP):
+	case (wanhive::BME280_MODE_FORCED):
+	case (wanhive::BME280_MODE_NORMAL):
+		return static_cast<wanhive::BME280Mode>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BME280OverSampling parseOsr(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME280_OS_NONE):
+	case (wanhive::BME280_OS_1X):
+	case (wanhive::BME280_OS_2X):
+	case (wanhive::BME280_OS_4X):
+	case (wanhive::BME280_OS_8X):
+	case (wanhive::BME280_OS_16X):
+	case (wanhive::BME280_OS_MAX):
+		return static_cast<wanhive::BME280OverSampling>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BME280Filter parseFilter(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME280_FILTER_OFF):
+	case (wanhive::BME280_FILTER_2):
+	case (wanhive::BME280_FILTER_4):
+	case (wanhive::BME280_FILTER_8):
+	case (wanhive::BME280_FILTER_16):
+		return static_cast<wanhive::BME280Filter>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BME280StandBy parseStandby(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME280_SB_0_5_MS):
+	case (wanhive::BME280_SB_62_5_MS):
+	case (wanhive::BME280_SB_125_MS):
+	case (wanhive::BME280_SB_250_MS):
+	case (wanhive::BME280_SB_500_MS):
+	case (wanhive::BME280_SB_1000_MS):
+	case (wanhive::BME280_SB_10_MS):
+	case (wanhive::BME280_SB_20_MS):
+		return static_cast<wanhive::BME280StandBy>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+}  // namespace
+
 namespace wanhive {
 
 BME280::BME280(unsigned int bus, unsigned int address) :
@@ -190,10 +249,10 @@ void BME280::reset() const {
 	}
 }
 
-void BME280::getConfiguration(BME280Config &conf) const {
+BME280Config BME280::getConfiguration() const {
 	uint8_t reg_data[4];
 	SMBus::read(BME280_REG_CTRL_HUM, 4, reg_data);
-	parseConfiguration(reg_data, conf);
+	return parseConfiguration(reg_data);
 }
 
 void BME280::setConfiguration(const BME280Config &conf) const {
@@ -228,8 +287,7 @@ BME280Mode BME280::getPowerMode() const {
 	/* Read the power mode register */
 	auto mode = SMBus::readByte(BME280_REG_PWR_CTRL);
 	/* Return the power mode */
-	return static_cast<BME280Mode>(BME280_GET_BITS_POS_0(mode,
-			BME280_SENSOR_MODE));
+	return parseMode(BME280_GET_BITS_POS_0(mode, BME280_SENSOR_MODE));
 }
 
 void BME280::setPowerMode(BME280Mode mode) const {
@@ -371,12 +429,9 @@ void BME280::calibrate() {
 
 void BME280::sleep() const {
 	uint8_t reg_data[4];
-	BME280Config config;
-
 	SMBus::read(BME280_REG_CTRL_HUM, 4, reg_data);
-	parseConfiguration(reg_data, config);
 	reset();
-	reload(config);
+	reload(parseConfiguration(reg_data));
 }
 
 void BME280::writePowerMode(unsigned char mode) const {
@@ -396,21 +451,15 @@ void BME280::writePowerMode(unsigned char mode) const {
 	SMBus::write(reg_addr, sensor_mode_reg_val);
 }
 
-void BME280::parseConfiguration(const unsigned char *data,
-		BME280Config &conf) const noexcept {
-	if (data) {
-		conf.osr.humidity =
-				static_cast<BME280OverSampling>(BME280_GET_BITS_POS_0(data[0],
-						BME280_CTRL_HUM));
-		conf.osr.pressure = static_cast<BME280OverSampling>(BME280_GET_BITS(
-				data[2], BME280_CTRL_PRESS));
-		conf.osr.temperature = static_cast<BME280OverSampling>(BME280_GET_BITS(
-				data[2], BME280_CTRL_TEMP));
-		conf.filter = static_cast<BME280Filter>(BME280_GET_BITS(data[3],
-				BME280_FILTER));
-		conf.standby = static_cast<BME280StandBy>(BME280_GET_BITS(data[3],
-				BME280_STANDBY));
-	}
+BME280Config BME280::parseConfiguration(const unsigned char (&data)[4]) const {
+	BME280Config conf { };
+	conf.osr.humidity = parseOsr(
+			BME280_GET_BITS_POS_0(data[0], BME280_CTRL_HUM));
+	conf.osr.pressure = parseOsr(BME280_GET_BITS(data[2], BME280_CTRL_PRESS));
+	conf.osr.temperature = parseOsr(BME280_GET_BITS(data[2], BME280_CTRL_TEMP));
+	conf.filter = parseFilter(BME280_GET_BITS(data[3], BME280_FILTER));
+	conf.standby = parseStandby(BME280_GET_BITS(data[3], BME280_STANDBY));
+	return conf;
 }
 
 void BME280::parseRawData(const unsigned char *data,

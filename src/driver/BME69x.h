@@ -133,6 +133,8 @@ struct BME69xConfig {
 };
 
 struct BME69xHeaterConfig {
+	/*! Hardware heater slots */
+	static constexpr unsigned int PROFILES = 10;
 	/*! Enable gas measurement */
 	bool enable;
 	/*! Heater temperature for forced mode degree Celsius */
@@ -142,10 +144,13 @@ struct BME69xHeaterConfig {
 
 	/*! Profiles */
 	struct {
-		/*! Heater temperature profile in degree Celsius */
-		unsigned short *temperature;
-		/*! Heating duration profile in milliseconds */
-		unsigned short *duration;
+		/*! Heating profile */
+		struct {
+			/*! Temperature in degree Celsius */
+			unsigned short temperature;
+			/*! Duration in milliseconds */
+			unsigned short duration;
+		} slot[PROFILES];
 		/*! Length of the heating profile */
 		unsigned char length;
 		/*! Heating duration for parallel mode in milliseconds */
@@ -225,9 +230,9 @@ public:
 	void setOperationMode(BME69XMode mode) const;
 	/**
 	 * Reads configuration data (over-sampling and filter) from the sensor.
-	 * @param conf stores the configuration data
+	 * @return configuration data
 	 */
-	void getConfiguration(BME69xConfig &conf) const;
+	BME69xConfig getConfiguration() const;
 	/**
 	 * Writes new configuration data (over-sampling and filter) to the sensor.
 	 * @param conf new configuration data
@@ -235,9 +240,9 @@ public:
 	void setConfiguration(const BME69xConfig &conf) const;
 	/**
 	 * Reads the sensor's gas-heater settings.
-	 * @param conf stores the configuration data
+	 * @return heater configuration data
 	 */
-	void getHeaterConfiguration(BME69xHeaterConfig &conf) const;
+	BME69xHeaterConfig getHeaterConfiguration() const;
 	/**
 	 * Writes gas heater settings to the sensor.
 	 * @param mode desired operation mode
@@ -303,6 +308,8 @@ public:
 	static constexpr unsigned char I2C_ADDR_LOW = (0x76);
 	/*! BME69X higher I2C address */
 	static constexpr unsigned char I2C_ADDR_HIGH = (0x77);
+	/*! Hardware heater slots */
+	static constexpr unsigned int PROFILES = BME69xHeaterConfig::PROFILES;
 private:
 	struct {
 		unsigned char chip;

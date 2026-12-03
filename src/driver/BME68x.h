@@ -64,6 +64,16 @@
 /*! @namespace wanhive */
 namespace wanhive {
 /**
+ * Operating modes.
+ */
+enum BME68XMode : unsigned char {
+	BME68X_MODE_SLEEP = (0), /**< Sleep operation mode */
+	BME68X_MODE_FORCED = (1), /**< Forced operation mode */
+	BME68X_MODE_PARALLEL = (2), /**< Parallel operation mode */
+	BME68X_MODE_SEQUENTIAL = (3)/**< Sequential operation mode */
+};
+
+/**
  * Oversampling settings.
  */
 enum BME68XOverSampling : unsigned char {
@@ -104,15 +114,6 @@ enum BME68XStandBy : unsigned char {
 };
 
 /**
- * Operating modes.
- */
-enum BME68XMode : unsigned char {
-	BME68X_MODE_SLEEP = (0), /**< Sleep operation mode */
-	BME68X_MODE_FORCED = (1), /**< Forced operation mode */
-	BME68X_MODE_PARALLEL = (2), /**< Parallel operation mode */
-	BME68X_MODE_SEQUENTIAL = (3)/**< Sequential operation mode */
-};
-/**
  * Over-sampling and filter settings.
  */
 struct BME68xConfig {
@@ -136,6 +137,8 @@ struct BME68xConfig {
  * Gas heater configuration.
  */
 struct BME68xHeaterConfig {
+	/*! Hardware heater slots */
+	static constexpr unsigned int PROFILES = 10;
 	/*! Enable gas measurement */
 	bool enable;
 	/*! Heater temperature for forced mode degree Celsius */
@@ -145,10 +148,13 @@ struct BME68xHeaterConfig {
 
 	/*! Profiles */
 	struct {
-		/*! Heater temperature profile in degree Celsius */
-		unsigned short *temperature;
-		/*! Heating duration profile in milliseconds */
-		unsigned short *duration;
+		/*! Heating profile */
+		struct {
+			/*! Temperature in degree Celsius */
+			unsigned short temperature;
+			/*! Duration in milliseconds */
+			unsigned short duration;
+		} slot[PROFILES];
 		/*! Length of the heating profile */
 		unsigned char length;
 		/*! Heating duration for parallel mode in milliseconds */
@@ -231,9 +237,9 @@ public:
 	void setOperationMode(BME68XMode mode) const;
 	/**
 	 * Reads configuration data (over-sampling and filter) from the sensor.
-	 * @param conf stores the configuration data
+	 * @return configuration data
 	 */
-	void getConfiguration(BME68xConfig &conf) const;
+	BME68xConfig getConfiguration() const;
 	/**
 	 * Writes new configuration data (over-sampling and filter) to the sensor.
 	 * @param conf new configuration data
@@ -241,9 +247,9 @@ public:
 	void setConfiguration(const BME68xConfig &conf) const;
 	/**
 	 * Reads the sensor's gas-heater settings.
-	 * @param conf stores the configuration data
+	 * @return heater configuration data
 	 */
-	void getHeaterConfiguration(BME68xHeaterConfig &conf) const;
+	BME68xHeaterConfig getHeaterConfiguration() const;
 	/**
 	 * Writes gas heater settings to the sensor.
 	 * @param mode desired operation mode
@@ -314,6 +320,8 @@ public:
 	static constexpr unsigned char I2C_ADDR_LOW = (0x76);
 	/*! BME68X higher I2C address */
 	static constexpr unsigned char I2C_ADDR_HIGH = (0x77);
+	/*! Hardware heater slots */
+	static constexpr unsigned int PROFILES = BME68xHeaterConfig::PROFILES;
 private:
 	struct {
 		unsigned char chip;

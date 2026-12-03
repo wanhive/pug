@@ -309,9 +309,9 @@ public:
 			const BMI270AccelerometerConfig &config) const;
 	/**
 	 * Reads accelerometer's configuration.
-	 * @param config current configuration
+	 * @return current configuration
 	 */
-	void getAccelerometerConfiguration(BMI270AccelerometerConfig &config) const;
+	BMI270AccelerometerConfig getAccelerometerConfiguration() const;
 	/**
 	 * Sets accelerometer's G-range.
 	 * @param range desired range
@@ -329,9 +329,9 @@ public:
 	void setGyroscopeConfiguration(const BMI270GyroscopeConfig &config) const;
 	/**
 	 * Reads gyroscope's configuration.
-	 * @param config current configuration
+	 * @return current configuration
 	 */
-	void getGyroscopeConfiguration(BMI270GyroscopeConfig &config) const;
+	BMI270GyroscopeConfig getGyroscopeConfiguration() const;
 	/**
 	 * Sets gyroscope's measurement range.
 	 * @param range desired range
@@ -349,9 +349,9 @@ public:
 	void setAuxConfiguration(const BMI270AuxiliaryConfig &config) const;
 	/**
 	 * Reads auxiliary sensor interface's configuration.
-	 * @param config current configuration
+	 * @return current configuration
 	 */
-	void getAuxConfiguration(BMI270AuxiliaryConfig &config) const;
+	BMI270AuxiliaryConfig getAuxConfiguration() const;
 	/**
 	 * Maps features to an interrupt pin.
 	 * @param pin interrupt pin selector

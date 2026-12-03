@@ -755,6 +755,113 @@ unsigned char applyMask(bool enable, unsigned char value,
 	return (enable) ? (value | mask) : (value & ~mask);
 }
 
+wanhive::BMI270AccelerometerODR parseAccOdr(unsigned char c) {
+	switch (c) {
+	case wanhive::BMI270_ACC_ODR_0P78:
+	case wanhive::BMI270_ACC_ODR_1P5:
+	case wanhive::BMI270_ACC_ODR_3P1:
+	case wanhive::BMI270_ACC_ODR_6P25:
+	case wanhive::BMI270_ACC_ODR_12P5:
+	case wanhive::BMI270_ACC_ODR_25:
+	case wanhive::BMI270_ACC_ODR_50:
+	case wanhive::BMI270_ACC_ODR_100:
+	case wanhive::BMI270_ACC_ODR_200:
+	case wanhive::BMI270_ACC_ODR_400:
+	case wanhive::BMI270_ACC_ODR_800:
+	case wanhive::BMI270_ACC_ODR_1600:
+		return static_cast<wanhive::BMI270AccelerometerODR>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BMI270AccelerometerBWP parseAccBwp(unsigned char c) {
+	switch (c) {
+	case wanhive::BMI270_ACC_BWP_OSR4:
+	case wanhive::BMI270_ACC_BWP_OSR2:
+	case wanhive::BMI270_ACC_BWP_NORMAL:
+	case wanhive::BMI270_ACC_BWP_CIC:
+	case wanhive::BMI270_ACC_BWP_RES16:
+	case wanhive::BMI270_ACC_BWP_RES32:
+	case wanhive::BMI270_ACC_BWP_RES64:
+	case wanhive::BMI270_ACC_BWP_RES128:
+		return static_cast<wanhive::BMI270AccelerometerBWP>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BMI270AccelerometerRange parseAccRange(unsigned char c) {
+	switch (c) {
+	case wanhive::BMI270_ACC_RANGE_2G:
+	case wanhive::BMI270_ACC_RANGE_4G:
+	case wanhive::BMI270_ACC_RANGE_8G:
+	case wanhive::BMI270_ACC_RANGE_16G:
+		return static_cast<wanhive::BMI270AccelerometerRange>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BMI270GyroscopeODR parseGyrOdr(unsigned char c) {
+	switch (c) {
+	case wanhive::BMI270_GYR_ODR_25:
+	case wanhive::BMI270_GYR_ODR_50:
+	case wanhive::BMI270_GYR_ODR_100:
+	case wanhive::BMI270_GYR_ODR_200:
+	case wanhive::BMI270_GYR_ODR_400:
+	case wanhive::BMI270_GYR_ODR_800:
+	case wanhive::BMI270_GYR_ODR_1600:
+	case wanhive::BMI270_GYR_ODR_3200:
+		return static_cast<wanhive::BMI270GyroscopeODR>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BMI270GyroscopeBWP parseGyrBwp(unsigned char c) {
+	switch (c) {
+	case wanhive::BMI270_GYR_BWP_OSR4:
+	case wanhive::BMI270_GYR_BWP_OSR2:
+	case wanhive::BMI270_GYR_BWP_NORMAL:
+		return static_cast<wanhive::BMI270GyroscopeBWP>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BMI270GyroscopeRange parseGyrRange(unsigned char c) {
+	switch (c) {
+	case wanhive::BMI270_GYR_RANGE_2000:
+	case wanhive::BMI270_GYR_RANGE_1000:
+	case wanhive::BMI270_GYR_RANGE_500:
+	case wanhive::BMI270_GYR_RANGE_250:
+	case wanhive::BMI270_GYR_RANGE_125:
+		return static_cast<wanhive::BMI270GyroscopeRange>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BMI270AuxOdr parseAuxOdr(unsigned char c) {
+	switch (c) {
+	case wanhive::BMI270_AUX_ODR_0P78:
+	case wanhive::BMI270_AUX_ODR_1P5:
+	case wanhive::BMI270_AUX_ODR_3P1:
+	case wanhive::BMI270_AUX_ODR_6P25:
+	case wanhive::BMI270_AUX_ODR_12P5:
+	case wanhive::BMI270_AUX_ODR_25:
+	case wanhive::BMI270_AUX_ODR_50:
+	case wanhive::BMI270_AUX_ODR_100:
+	case wanhive::BMI270_AUX_ODR_200:
+	case wanhive::BMI270_AUX_ODR_400:
+	case wanhive::BMI270_AUX_ODR_800:
+		return static_cast<wanhive::BMI270AuxOdr>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
 }  // namespace
 
 namespace wanhive {
@@ -848,13 +955,14 @@ void BMI270::setAccelerometerConfiguration(
 	SMBus::write(REG_ACC_CONF, value);
 }
 
-void BMI270::getAccelerometerConfiguration(
-		BMI270AccelerometerConfig &config) const {
+BMI270AccelerometerConfig BMI270::getAccelerometerConfiguration() const {
 	auto value = SMBus::readByte(REG_ACC_CONF);
 
-	config.odr = static_cast<BMI270AccelerometerODR>(value & 0x0F);
-	config.bwp = static_cast<BMI270AccelerometerBWP>((value >> 4) & 0x07);
+	BMI270AccelerometerConfig config { };
+	config.odr = parseAccOdr(value & 0x0F);
+	config.bwp = parseAccBwp((value >> 4) & 0x07);
 	config.filter = (value & 0x80);
+	return config;
 }
 
 void BMI270::setAccelerometerRange(BMI270AccelerometerRange range) const {
@@ -862,7 +970,7 @@ void BMI270::setAccelerometerRange(BMI270AccelerometerRange range) const {
 }
 
 BMI270AccelerometerRange BMI270::getAccelerometerRange() const {
-	return static_cast<BMI270AccelerometerRange>(SMBus::readByte(REG_ACC_RANGE));
+	return parseAccRange(SMBus::readByte(REG_ACC_RANGE));
 }
 
 void BMI270::setGyroscopeConfiguration(
@@ -872,12 +980,15 @@ void BMI270::setGyroscopeConfiguration(
 	SMBus::write(REG_GYR_CONF, value);
 }
 
-void BMI270::getGyroscopeConfiguration(BMI270GyroscopeConfig &config) const {
+BMI270GyroscopeConfig BMI270::getGyroscopeConfiguration() const {
 	auto value = SMBus::readByte(REG_GYR_CONF);
-	config.odr = static_cast<BMI270GyroscopeODR>(value & 0x0F);
-	config.bwp = static_cast<BMI270GyroscopeBWP>((value >> 4) & 0x03);
+
+	BMI270GyroscopeConfig config { };
+	config.odr = parseGyrOdr(value & 0x0F);
+	config.bwp = parseGyrBwp((value >> 4) & 0x03);
 	config.noise = (value & 0x40);
 	config.filter = (value & 0x80);
+	return config;
 }
 
 void BMI270::setGyroscopeRange(BMI270GyroscopeRange range) const {
@@ -885,7 +996,7 @@ void BMI270::setGyroscopeRange(BMI270GyroscopeRange range) const {
 }
 
 BMI270GyroscopeRange BMI270::getGyroscopeRange() const {
-	return static_cast<BMI270GyroscopeRange>(SMBus::readByte(REG_GYR_RANGE));
+	return parseGyrRange(SMBus::readByte(REG_GYR_RANGE));
 }
 
 void BMI270::setAuxConfiguration(const BMI270AuxiliaryConfig &config) const {
@@ -893,10 +1004,13 @@ void BMI270::setAuxConfiguration(const BMI270AuxiliaryConfig &config) const {
 	SMBus::write(REG_AUX_CONF, value);
 }
 
-void BMI270::getAuxConfiguration(BMI270AuxiliaryConfig &config) const {
+BMI270AuxiliaryConfig BMI270::getAuxConfiguration() const {
 	auto value = SMBus::readByte(REG_AUX_CONF);
-	config.odr = static_cast<BMI270AuxOdr>(value & 0x0F);
+
+	BMI270AuxiliaryConfig config { };
+	config.odr = parseAuxOdr(value & 0x0F);
 	config.offset = (value >> 4);
+	return config;
 }
 
 void BMI270::setFeaturesMap(BMI270IntPin pin, unsigned char value) const {

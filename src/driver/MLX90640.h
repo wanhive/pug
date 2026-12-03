@@ -152,9 +152,9 @@ public:
 	void setConfiguration(const MLX90640Config &config) const;
 	/**
 	 * Reads sensor's configuration (control register 1).
-	 * @param config current configuration
+	 * @return current configuration
 	 */
-	void getConfiguration(MLX90640Config &config) const;
+	MLX90640Config getConfiguration() const;
 	/**
 	 * Selects a sub page for measurement (if sub pages toggle is disabled).
 	 * @param page sub page's identifier

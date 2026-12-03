@@ -124,8 +124,7 @@ void MLX90640::reset() {
 		throw Exception(EX_STATE);
 	}
 
-	//Reset status flags
-	writeReg(REG_STATUS, 0x0030);
+	begin();
 	Timer::sleep(1000);
 }
 
@@ -139,14 +138,16 @@ void MLX90640::setConfiguration(const MLX90640Config &config) const {
 	writeReg(REG_CTRL, ((current & mask) | value));
 }
 
-void MLX90640::getConfiguration(MLX90640Config &config) const {
+MLX90640Config MLX90640::getConfiguration() const {
 	auto v = readReg(REG_CTRL);
+	MLX90640Config config { };
 	config.subpage = (v & 0x01);
 	config.hold = (v & 0x04);
 	config.repeat = (v & 0x08);
 	config.refreshRate = static_cast<MLX90640RefreshRate>((v >> 7) & 0x07);
 	config.resolution = static_cast<MLX90640Resolution>((v >> 10) & 0x03);
 	config.pattern = static_cast<MLX90640Pattern>((v >> 12) & 0x01);
+	return config;
 }
 
 void MLX90640::selectSubPage(MLX90640SubPage page) const {
@@ -167,7 +168,7 @@ void MLX90640::finish() const {
 
 void MLX90640::synchronize() const {
 	uint16_t dataReady = 0;
-	writeReg(REG_STATUS, STATUS_INIT);
+	begin();
 
 	while (dataReady == 0) {
 		auto status = readReg(REG_STATUS);

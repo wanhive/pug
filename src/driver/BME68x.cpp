@@ -425,6 +425,65 @@ void swapFields(unsigned index1, unsigned index2,
 	field[index2] = temp;
 }
 
+wanhive::BME68XMode parseMode(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME68X_MODE_SLEEP):
+	case (wanhive::BME68X_MODE_FORCED):
+	case (wanhive::BME68X_MODE_PARALLEL):
+	case (wanhive::BME68X_MODE_SEQUENTIAL):
+		return static_cast<wanhive::BME68XMode>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BME68XOverSampling parseOsr(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME68X_OS_NONE):
+	case (wanhive::BME68X_OS_1X):
+	case (wanhive::BME68X_OS_2X):
+	case (wanhive::BME68X_OS_4X):
+	case (wanhive::BME68X_OS_8X):
+	case (wanhive::BME68X_OS_16X):
+		return static_cast<wanhive::BME68XOverSampling>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BME68XFilter parseFilter(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME68X_FILTER_OFF):
+	case (wanhive::BME68X_FILTER_SIZE_1):
+	case (wanhive::BME68X_FILTER_SIZE_3):
+	case (wanhive::BME68X_FILTER_SIZE_7):
+	case (wanhive::BME68X_FILTER_SIZE_15):
+	case (wanhive::BME68X_FILTER_SIZE_31):
+	case (wanhive::BME68X_FILTER_SIZE_63):
+	case (wanhive::BME68X_FILTER_SIZE_127):
+		return static_cast<wanhive::BME68XFilter>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
+wanhive::BME68XStandBy parseStandby(unsigned char c) {
+	switch (c) {
+	case (wanhive::BME68X_SB_0_59_MS):
+	case (wanhive::BME68X_SB_62_5_MS):
+	case (wanhive::BME68X_SB_125_MS):
+	case (wanhive::BME68X_SB_250_MS):
+	case (wanhive::BME68X_SB_500_MS):
+	case (wanhive::BME68X_SB_1000_MS):
+	case (wanhive::BME68X_SB_10_MS):
+	case (wanhive::BME68X_SB_20_MS):
+	case (wanhive::BME68X_SB_NONE):
+		return static_cast<wanhive::BME68XStandBy>(c);
+	default:
+		throw wanhive::Exception(wanhive::EX_RANGE);
+	}
+}
+
 }  // namespace
 
 namespace wanhive {
@@ -469,7 +528,7 @@ void BME68x::reset() const {
 BME68XMode BME68x::getOperationMode() const {
 
 	auto mode = SMBus::readByte(BME68X_REG_CTRL_MEAS);
-	return static_cast<BME68XMode>(mode & BME68X_MODE_MSK);
+	return parseMode(mode & BME68X_MODE_MSK);
 }
 
 void BME68x::setOperationMode(BME68XMode mode) const {
@@ -497,26 +556,26 @@ void BME68x::setOperationMode(BME68XMode mode) const {
 	}
 }
 
-void BME68x::getConfiguration(BME68xConfig &conf) const {
+BME68xConfig BME68x::getConfiguration() const {
 	/* starting address of the register array for burst read*/
 	uint8_t reg_addr = BME68X_REG_CTRL_GAS_1;
 	uint8_t data_array[BME68X_LEN_CONFIG];
-
 	SMBus::read(reg_addr, BME68X_LEN_CONFIG, data_array);
-	conf.osr.humidity = static_cast<BME68XOverSampling>(BME68X_GET_BITS_POS_0(
-			data_array[1], BME68X_OSH));
-	conf.osr.temperature = static_cast<BME68XOverSampling>(BME68X_GET_BITS(
-			data_array[3], BME68X_OST));
-	conf.osr.pressure = static_cast<BME68XOverSampling>(BME68X_GET_BITS(
-			data_array[3], BME68X_OSP));
-	conf.filter = static_cast<BME68XFilter>(BME68X_GET_BITS(data_array[4],
-			BME68X_FILTER));
+
+	BME68xConfig conf { };
+	conf.osr.humidity = parseOsr(
+			BME68X_GET_BITS_POS_0(data_array[1], BME68X_OSH));
+	conf.osr.temperature = parseOsr(BME68X_GET_BITS(data_array[3], BME68X_OST));
+	conf.osr.pressure = parseOsr(BME68X_GET_BITS(data_array[3], BME68X_OSP));
+	conf.filter = parseFilter(BME68X_GET_BITS(data_array[4], BME68X_FILTER));
 	if (BME68X_GET_BITS(data_array[0], BME68X_ODR3)) {
 		conf.standby = BME68X_SB_NONE;
 	} else {
-		conf.standby = static_cast<BME68XStandBy>(BME68X_GET_BITS(data_array[4],
-				BME68X_ODR20));
+		conf.standby = parseStandby(
+				BME68X_GET_BITS(data_array[4], BME68X_ODR20));
 	}
+
+	return conf;
 }
 
 void BME68x::setConfiguration(const BME68xConfig &conf) const {
@@ -525,7 +584,7 @@ void BME68x::setConfiguration(const BME68xConfig &conf) const {
 
 	/* Register data starting from BME68X_REG_CTRL_GAS_1(0x71) up to BME68X_REG_CONFIG(0x75) */
 	uint8_t reg_array[BME68X_LEN_CONFIG] = { 0x71, 0x72, 0x73, 0x74, 0x75 };
-	uint8_t data_array[BME68X_LEN_CONFIG] = { 0 };
+	uint8_t data_array[BME68X_LEN_CONFIG] { };
 
 	current_op_mode = getOperationMode();
 	/* Configure only in the sleep mode */
@@ -555,28 +614,24 @@ void BME68x::setConfiguration(const BME68xConfig &conf) const {
 	}
 }
 
-void BME68x::getHeaterConfiguration(BME68xHeaterConfig &conf) const {
-	uint8_t data_array[10] = { 0 };
+BME68xHeaterConfig BME68x::getHeaterConfiguration() const {
+	uint8_t data_array[PROFILES] { };
 	uint8_t i;
 
-	if ((conf.profile.duration != nullptr)
-			&& (conf.profile.temperature != nullptr)
-			&& (conf.profile.length <= 10)) {
-		/* FIXME: Add conversion to deg C and ms and add the other parameters */
-		SMBus::read(BME68X_REG_RES_HEAT0, 10, data_array);
-
-		for (i = 0; i < conf.profile.length; i++) {
-			conf.profile.temperature[i] = data_array[i];
-		}
-
-		SMBus::read(BME68X_REG_GAS_WAIT0, 10, data_array);
-
-		for (i = 0; i < conf.profile.length; i++) {
-			conf.profile.duration[i] = data_array[i];
-		}
-	} else {
-		throw Exception(EX_ARGUMENT);
+	BME68xHeaterConfig conf { };
+	conf.profile.length = PROFILES;
+	/* FIXME: Add conversion to deg C and ms and add the other parameters */
+	SMBus::read(BME68X_REG_RES_HEAT0, PROFILES, data_array);
+	for (i = 0; i < PROFILES; i++) {
+		conf.profile.slot[i].temperature = data_array[i];
 	}
+
+	SMBus::read(BME68X_REG_GAS_WAIT0, PROFILES, data_array);
+	for (i = 0; i < PROFILES; i++) {
+		conf.profile.slot[i].duration = data_array[i];
+	}
+
+	return conf;
 }
 
 void BME68x::setHeaterConfiguration(BME68XMode mode,
@@ -749,10 +804,10 @@ void BME68x::configureHeater(const BME68xHeaterConfig &config,
 	uint8_t shared_dur;
 	uint8_t write_len = 0;
 	uint8_t heater_dur_shared_addr = BME68X_REG_SHD_HEATR_DUR;
-	uint8_t rh_reg_addr[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-	uint8_t rh_reg_data[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-	uint8_t gw_reg_addr[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-	uint8_t gw_reg_data[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+	uint8_t rh_reg_addr[PROFILES] { };
+	uint8_t rh_reg_data[PROFILES] { };
+	uint8_t gw_reg_addr[PROFILES] { };
+	uint8_t gw_reg_data[PROFILES] { };
 
 	switch (opMode) {
 	case BME68X_MODE_FORCED:
@@ -764,38 +819,32 @@ void BME68x::configureHeater(const BME68xHeaterConfig &config,
 		write_len = 1;
 		break;
 	case BME68X_MODE_SEQUENTIAL:
-		if ((!config.profile.duration) || (!config.profile.temperature)
-				|| (config.profile.length > 10)) {
+		if (config.profile.length > PROFILES) {
 			throw Exception(EX_ARGUMENT);
 		}
 
 		for (i = 0; i < config.profile.length; i++) {
 			rh_reg_addr[i] = BME68X_REG_RES_HEAT0 + i;
 			rh_reg_data[i] = calculateHeaterResistance(
-					config.profile.temperature[i]);
+					config.profile.slot[i].temperature);
 			gw_reg_addr[i] = BME68X_REG_GAS_WAIT0 + i;
-			gw_reg_data[i] = calculateGasWait(config.profile.duration[i]);
+			gw_reg_data[i] = calculateGasWait(config.profile.slot[i].duration);
 		}
 
 		nConv = config.profile.length;
 		write_len = config.profile.length;
 		break;
 	case BME68X_MODE_PARALLEL:
-		if ((!config.profile.duration) || (!config.profile.temperature)
-				|| (config.profile.length > 10)) {
-			throw Exception(EX_ARGUMENT);
-		}
-
-		if (config.profile.wait == 0) {
+		if ((config.profile.length > PROFILES) || (config.profile.wait == 0)) {
 			throw Exception(EX_ARGUMENT);
 		}
 
 		for (i = 0; i < config.profile.length; i++) {
 			rh_reg_addr[i] = BME68X_REG_RES_HEAT0 + i;
 			rh_reg_data[i] = calculateHeaterResistance(
-					config.profile.temperature[i]);
+					config.profile.slot[i].temperature);
 			gw_reg_addr[i] = BME68X_REG_GAS_WAIT0 + i;
-			gw_reg_data[i] = (uint8_t) config.profile.duration[i];
+			gw_reg_data[i] = (uint8_t) config.profile.slot[i].duration;
 		}
 
 		nConv = config.profile.length;
@@ -812,7 +861,7 @@ void BME68x::configureHeater(const BME68xHeaterConfig &config,
 }
 
 void BME68x::readFieldData(unsigned char index, BME68xData &data) const {
-	uint8_t buff[BME68X_LEN_FIELD] = { 0 };
+	uint8_t buff[BME68X_LEN_FIELD] { };
 	uint8_t gas_range_l, gas_range_h;
 	uint32_t adc_temp;
 	uint32_t adc_pres;
@@ -876,7 +925,7 @@ void BME68x::readFieldData(unsigned char index, BME68xData &data) const {
 }
 
 void BME68x::readAllFieldData(BME68xData *(&data)[3]) const {
-	uint8_t buff[BME68X_LEN_FIELD * 3] = { 0 };
+	uint8_t buff[BME68X_LEN_FIELD * 3] { };
 	uint8_t gas_range_l, gas_range_h;
 	uint32_t adc_temp;
 	uint32_t adc_pres;

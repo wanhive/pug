@@ -183,9 +183,9 @@ public:
 	void reset() const;
 	/**
 	 * Reads sensor's configuration data.
-	 * @param conf stores the configuration data
+	 * @return configuration data
 	 */
-	void getConfiguration(BME280Config &conf) const;
+	BME280Config getConfiguration() const;
 	/**
 	 * Writes new configuration data to the sensor.
 	 * @param conf configuration data
@@ -236,8 +236,7 @@ private:
 	void calibrate();
 	void sleep() const;
 	void writePowerMode(unsigned char mode) const;
-	void parseConfiguration(const unsigned char *data,
-			BME280Config &conf) const noexcept;
+	BME280Config parseConfiguration(const unsigned char (&data)[4]) const;
 	void parseRawData(const unsigned char *data,
 			BME280RawData &raw) const noexcept;
 	void reload(const BME280Config &conf) const;

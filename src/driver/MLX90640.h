@@ -118,7 +118,6 @@ struct MLX90640Data {
 
 /**
  * MLX90640 IR thermal camera driver.
- * @note Uses the I2C general-call reset command for soft-reset.
  */
 class MLX90640: protected MLX9064x {
 public:

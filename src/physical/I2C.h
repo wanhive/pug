@@ -31,11 +31,11 @@ namespace wanhive {
  */
 struct I2CDevice {
 	/*! Slave address */
-	unsigned int address { 0 };
+	unsigned int address;
 	/*! Enable ten bit address */
-	bool tenbit { false };
+	bool tenbit;
 	/*! Enable packet error checking */
-	bool pec { false };
+	bool pec;
 };
 /**
  * User space I2C bus driver.
@@ -121,25 +121,56 @@ public:
 	 */
 	void open(const char *path, const I2CDevice &device);
 	/**
-	 * Closes the interface.
+	 * Closes the I2C adapter.
 	 * @return true on success, false on system error
 	 */
 	bool close() noexcept;
 	//-----------------------------------------------------------------
 	/**
 	 * Selects a device for communication.
-	 * @param address device's 7-bit address
+	 * @param address device's address
 	 */
-	void select(unsigned int address) const;
+	void setDevice(unsigned int address);
+	/**
+	 * Returns the slave device's address.
+	 * @return slave address
+	 */
+	unsigned int getDevice() const noexcept;
+	/**
+	 * Enables or disables ten bit I2C address.
+	 * @param enable true to enable, false to disable
+	 */
+	void setTenBit(bool enable);
+	/**
+	 * Returns the ten bit I2C address status flag.
+	 * @return true if enabled, false if disabled
+	 */
+	bool isTenBit() const noexcept;
+	/**
+	 * Enables or disables SMBus packet error checking.
+	 * @param enable true to enable, false to disable
+	 */
+	void setErrorChecking(bool enable);
+	/**
+	 * Returns the SMBus packet error checking status flag.
+	 * @return true if enabled, false if disabled
+	 */
+	bool isErrorChecking() const noexcept;
+	//-----------------------------------------------------------------
+	/**
+	 * Selects a device for communication.
+	 * @param address device's address
+	 */
+	void select(unsigned int address);
 	/**
 	 * Selects a device for communication.
 	 * @param device device's properties
 	 */
-	void select(const I2CDevice &device) const;
+	void select(const I2CDevice &device);
 	//-----------------------------------------------------------------
 	/**
-	 * Returns adapter's capabilities.
-	 * @return bitmap of adapter's capabilities
+	 * Returns adapter's functionality mask.
+	 * @return adapter's capabilities
 	 */
 	unsigned long capabilities() const noexcept;
 	/**
@@ -147,7 +178,14 @@ public:
 	 */
 	void generalCallReset() const;
 private:
-	unsigned long functions { };
+	void setTenBit(bool enable, bool force);
+	bool rollback(const I2CDevice &original) noexcept;
+	void clear() noexcept;
+	static bool validate(const I2CDevice &device) noexcept;
+private:
+	unsigned long functions;
+	I2CDevice device;
+	bool selected;
 };
 
 } /* namespace wanhive */

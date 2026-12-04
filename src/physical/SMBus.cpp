@@ -166,6 +166,10 @@ void SMBus::quickWrite(unsigned char value) const {
 
 unsigned int SMBus::process(unsigned char command, unsigned int count,
 		void *buffer) const {
+	if (count == 0 || count > (I2C_SMBUS_BLOCK_MAX - 1)) {
+		throw Exception(EX_OVERFLOW);
+	}
+
 	auto rv = i2c_smbus_block_process_call(File::get(), command, count,
 			(unsigned char*) buffer);
 	if (rv < 0) {

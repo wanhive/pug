@@ -35,27 +35,83 @@ SMBus::SMBus() noexcept {
 }
 
 SMBus::SMBus(unsigned int bus, unsigned int address) :
-		I2C(bus, address) {
+		I2C { bus, address } {
 
 }
 
-SMBus::SMBus(unsigned int bus, const I2CDevice &device) :
-		I2C(bus, device) {
+SMBus::SMBus(unsigned int bus, const SMBusDevice &device) :
+		I2C { bus, { device.address, false, device.pec } } {
 
 }
 
 SMBus::SMBus(const char *path, unsigned int address) :
-		I2C(path, address) {
+		I2C { path, address } {
 
 }
 
-SMBus::SMBus(const char *path, const I2CDevice &device) :
-		I2C(path, device) {
+SMBus::SMBus(const char *path, const SMBusDevice &device) :
+		I2C { path, { device.address, false, device.pec } } {
 
 }
 
 SMBus::~SMBus() {
 
+}
+
+void SMBus::open(unsigned int bus) {
+	I2C::open(bus);
+}
+
+void SMBus::open(unsigned int bus, unsigned int address) {
+	I2C::open(bus, address);
+}
+
+void SMBus::open(unsigned int bus, const SMBusDevice &device) {
+	I2C::open(bus, { device.address, false, device.pec });
+}
+
+void SMBus::open(const char *path) {
+	I2C::open(path);
+}
+
+void SMBus::open(const char *path, unsigned int address) {
+	I2C::open(path, address);
+}
+
+void SMBus::open(const char *path, const SMBusDevice &device) {
+	I2C::open(path, { device.address, false, device.pec });
+}
+
+bool SMBus::close() noexcept {
+	return I2C::close();
+}
+
+void SMBus::setDevice(unsigned int address) {
+	I2C::setDevice(address);
+}
+
+unsigned int SMBus::getDevice() const noexcept {
+	return I2C::getDevice();
+}
+
+void SMBus::setErrorChecking(bool enable) {
+	I2C::setErrorChecking(enable);
+}
+
+bool SMBus::isErrorChecking() const noexcept {
+	return I2C::isErrorChecking();
+}
+
+void SMBus::select(unsigned int address) {
+	I2C::select(address);
+}
+
+void SMBus::select(const SMBusDevice &device) {
+	I2C::select( { device.address, false, device.pec });
+}
+
+unsigned long SMBus::capabilities() const noexcept {
+	return I2C::capabilities();
 }
 
 unsigned int SMBus::read(unsigned char command, unsigned int count,

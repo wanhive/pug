@@ -27,9 +27,19 @@
 /*! @namespace wanhive */
 namespace wanhive {
 /**
+ * SMBus device properties.
+ */
+struct SMBusDevice {
+	/*! Slave address */
+	unsigned int address;
+	/*! Enable packet error checking */
+	bool pec;
+};
+
+/**
  * User space SMBus driver
  */
-class SMBus: protected I2C {
+class SMBus: private I2C {
 public:
 	/**
 	 * Constructor: creates an uninitialized instance.
@@ -46,7 +56,7 @@ public:
 	 * @param bus adapter's identifier
 	 * @param device device's specification
 	 */
-	SMBus(unsigned int bus, const I2CDevice &device);
+	SMBus(unsigned int bus, const SMBusDevice &device);
 	/**
 	 * Constructor: opens a device.
 	 * @param path adapter's pathname
@@ -58,11 +68,89 @@ public:
 	 * @param path adapter's pathname
 	 * @param device device's specification
 	 */
-	SMBus(const char *path, const I2CDevice &device);
+	SMBus(const char *path, const SMBusDevice &device);
 	/**
 	 * Destructor
 	 */
 	~SMBus();
+	//-----------------------------------------------------------------
+	/**
+	 * Opens a SMBus adapter (doesn't open a device).
+	 * @param bus adapter's identifier
+	 */
+	void open(unsigned int bus);
+	/**
+	 * Opens a SMBus device.
+	 * @param bus adapter's identifier
+	 * @param address device's 7-bit address
+	 */
+	void open(unsigned int bus, unsigned int address);
+	/**
+	 * Opens a SMBus device.
+	 * @param bus adapter's identifier
+	 * @param device device's specification
+	 */
+	void open(unsigned int bus, const SMBusDevice &device);
+	/**
+	 * Opens a SMBus adapter (doesn't open a device).
+	 * @param path adapter's pathname
+	 */
+	void open(const char *path);
+	/**
+	 * Opens a SMBus device.
+	 * @param path adapter's pathname
+	 * @param address device's 7-bit address
+	 */
+	void open(const char *path, unsigned int address);
+	/**
+	 * Opens a SMBus device.
+	 * @param path adapter's pathname
+	 * @param device device's properties
+	 */
+	void open(const char *path, const SMBusDevice &device);
+	/**
+	 * Closes the SMBus adapter.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
+	/**
+	 * Selects a device for communication.
+	 * @param address device's address
+	 */
+	void setDevice(unsigned int address);
+	/**
+	 * Returns the selected device's address.
+	 * @return device's address, or invalid address if not applicable
+	 */
+	unsigned int getDevice() const noexcept;
+	/**
+	 * Enables or disables SMBus packet error checking.
+	 * @param enable true to enable, false to disable
+	 */
+	void setErrorChecking(bool enable);
+	/**
+	 * Returns the SMBus packet error checking status flag.
+	 * @return true if enabled, false if disabled
+	 */
+	bool isErrorChecking() const noexcept;
+	//-----------------------------------------------------------------
+	/**
+	 * Selects a device for communication.
+	 * @param address device's address
+	 */
+	void select(unsigned int address);
+	/**
+	 * Selects a device for communication.
+	 * @param device device's properties
+	 */
+	void select(const SMBusDevice &device);
+	//-----------------------------------------------------------------
+	/**
+	 * Returns adapter's functionality mask.
+	 * @return adapter's capabilities
+	 */
+	unsigned long capabilities() const noexcept;
 	//-----------------------------------------------------------------
 	/**
 	 * Reads a block of up to 32 bytes from a device.
@@ -161,6 +249,9 @@ public:
 	 * @return received data
 	 */
 	unsigned short process(unsigned char command, unsigned short value) const;
+public:
+	/*! Invalid SMBus address */
+	static constexpr unsigned int INVALID_ADDRESS = I2C::INVALID_ADDRESS;
 };
 
 } /* namespace wanhive */

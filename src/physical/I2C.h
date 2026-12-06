@@ -132,8 +132,8 @@ public:
 	 */
 	void setDevice(unsigned int address);
 	/**
-	 * Returns the slave device's address.
-	 * @return slave address
+	 * Returns the selected device's address.
+	 * @return device's address, or invalid address if not applicable
 	 */
 	unsigned int getDevice() const noexcept;
 	/**
@@ -182,6 +182,9 @@ private:
 	bool rollback(const I2CDevice &original) noexcept;
 	void clear() noexcept;
 	static bool validate(const I2CDevice &device) noexcept;
+public:
+	/*! Invalid I2C address */
+	static constexpr unsigned int INVALID_ADDRESS = 0xffff;
 private:
 	unsigned long functions;
 	I2CDevice device;

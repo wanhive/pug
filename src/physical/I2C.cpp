@@ -153,7 +153,7 @@ void I2C::setDevice(unsigned int address) {
 }
 
 unsigned int I2C::getDevice() const noexcept {
-	return device.address;
+	return selected ? device.address : INVALID_ADDRESS;
 }
 
 void I2C::setTenBit(bool enable) {

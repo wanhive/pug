@@ -23,6 +23,7 @@
 #include "MLX9064x.h"
 #include <wanhive/base/common/Exception.h>
 #include <wanhive/base/unix/SystemException.h>
+#include <endian.h>
 #include <sys/ioctl.h>
 extern "C" {
 #include <linux/i2c-dev.h>
@@ -32,11 +33,17 @@ extern "C" {
 namespace wanhive {
 
 MLX9064x::MLX9064x(unsigned int bus, unsigned int address) :
-		I2C(bus), address { address } {
+		I2C { bus, address } {
+	if (!(capabilities() & I2C_FUNC_I2C)) {
+		throw Exception(EX_RESOURCE);
+	}
 }
 
 MLX9064x::MLX9064x(const char *path, unsigned int address) :
-		I2C(path), address { address } {
+		I2C { path, address } {
+	if (!(capabilities() & I2C_FUNC_I2C)) {
+		throw Exception(EX_RESOURCE);
+	}
 }
 
 MLX9064x::~MLX9064x() {
@@ -44,7 +51,7 @@ MLX9064x::~MLX9064x() {
 }
 
 uint16_t MLX9064x::readReg(uint16_t command) const {
-	uint16_t data = 0;
+	uint16_t data { };
 	readReg(command, 1, &data);
 	return data;
 }
@@ -61,15 +68,15 @@ void MLX9064x::readReg(uint16_t command, uint16_t count, uint16_t *data) const {
 		throw Exception(EX_ARGUMENT);
 	}
 
-	i2c_rdwr_ioctl_data iodata;
-	i2c_msg msgs[2];
+	i2c_rdwr_ioctl_data iodata { };
+	i2c_msg msgs[2] { };
 	uint8_t cmd[2] = { (uint8_t) (command >> 8), (uint8_t) (command & 0xFF) };
-	msgs[0].addr = address;
+	msgs[0].addr = getDevice();
 	msgs[0].flags = 0;
 	msgs[0].len = 2;
 	msgs[0].buf = cmd;
 
-	msgs[1].addr = address;
+	msgs[1].addr = getDevice();
 	msgs[1].flags = I2C_M_RD;
 	msgs[1].len = bytes;
 	msgs[1].buf = (uint8_t*) data;
@@ -82,19 +89,17 @@ void MLX9064x::readReg(uint16_t command, uint16_t count, uint16_t *data) const {
 	}
 
 	for (unsigned i = 0; i < count; ++i) {
-		auto raw = (uint8_t*) data;
-		auto index = (i << 1);
-		data[i] = (uint16_t) ((raw[index] << 8) | raw[index + 1]);
+		data[i] = be16toh(data[i]);
 	}
 }
 
 void MLX9064x::writeReg(uint16_t command, uint16_t data) const {
-	i2c_rdwr_ioctl_data iodata;
-	i2c_msg msg;
+	i2c_rdwr_ioctl_data iodata { };
+	i2c_msg msg { };
 
 	uint8_t cmd[8] = { (uint8_t) (command >> 8), (uint8_t) (command & 0xFF),
 			(uint8_t) (data >> 8), (uint8_t) (data & 0xFF) };
-	msg.addr = address;
+	msg.addr = getDevice();
 	msg.flags = 0;
 	msg.len = 4;
 	msg.buf = cmd;

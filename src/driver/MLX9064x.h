@@ -69,8 +69,6 @@ public:
 	 * @param data word to write
 	 */
 	void writeReg(uint16_t command, uint16_t data) const;
-private:
-	unsigned int address;
 };
 
 } /* namespace wanhive */

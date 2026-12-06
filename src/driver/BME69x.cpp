@@ -585,7 +585,7 @@ BME69xConfig BME69x::getConfiguration() const {
 void BME69x::setConfiguration(const BME69xConfig &conf) const {
 	/* Register data starting from BME69X_REG_CTRL_GAS_1(0x71) up to BME69X_REG_CONFIG(0x75) */
 	uint8_t reg_array[BME69X_LEN_CONFIG] = { 0x71, 0x72, 0x73, 0x74, 0x75 };
-	uint8_t data_array[BME69X_LEN_CONFIG]{ };
+	uint8_t data_array[BME69X_LEN_CONFIG] { };
 
 	auto current_op_mode = getOperationMode();
 	/* Configure only in the sleep mode */

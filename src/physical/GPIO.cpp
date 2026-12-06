@@ -293,7 +293,7 @@ void printConfiguration(FILE *stream, const wanhive::LineConfig &lc) noexcept {
 	fprintf(stream, "Events: %s, Clock: %s\n", eventString(lc.event),
 			clockString(lc.clock));
 	if (lc.debounce.on) {
-		fprintf(stream, "Debounce-period (ms): %u\n", lc.debounce.period);
+		fprintf(stream, "Debounce-period (us): %u\n", lc.debounce.period);
 	}
 }
 
@@ -319,17 +319,18 @@ GPIO::~GPIO() {
 
 void GPIO::open(const char *path) {
 	try {
+		close();
 		chip.open(path, O_RDONLY);
 		FStat stat(chip.get());
 		if (!stat.isCharSpecialFile()) {
 			throw Exception(EX_OPERATION);
 		}
 
-		char path[PATH_MAX];
+		char internal[PATH_MAX];
 		char resolved[PATH_MAX];
-		snprintf(path, sizeof(path), "/sys/dev/char/%u:%u/subsystem",
+		snprintf(internal, sizeof(internal), "/sys/dev/char/%u:%u/subsystem",
 				stat.majorDeviceId(), stat.minorDeviceId());
-		FileSystem::realPath(path, resolved);
+		FileSystem::realPath(internal, resolved);
 		if (::strcmp("/sys/bus/gpio", resolved) != 0) {
 			throw Exception(EX_OPERATION);
 		}
@@ -355,15 +356,15 @@ unsigned int GPIO::getLinesCount() const noexcept {
 	return lines.getLimit();
 }
 
-void GPIO::getLineConfiguration(unsigned int offset, LineConfig &config) const {
-	gpio_v2_line_info info;
-	::memset(&info, 0, sizeof(info));
+LineConfig GPIO::getLineConfiguration(unsigned int offset) const {
+	gpio_v2_line_info info { };
 	info.offset = offset;
 
 	if (::ioctl(chip.get(), GPIO_V2_GET_LINEINFO_IOCTL, &info) == -1) {
 		throw SystemException();
 	}
 
+	LineConfig config { };
 	config.busy = (info.flags & GPIO_V2_LINE_FLAG_USED);
 	getConfiguration(info.flags, config);
 	for (unsigned int n = 0; n < info.num_attrs; ++n) {
@@ -373,36 +374,54 @@ void GPIO::getLineConfiguration(unsigned int offset, LineConfig &config) const {
 			config.debounce.period = attr.debounce_period_us;
 		} else if (attr.id == GPIO_V2_LINE_ATTR_ID_FLAGS) {
 			getConfiguration(attr.flags, config);
+		} else if (attr.id == GPIO_V2_LINE_ATTR_ID_OUTPUT_VALUES) {
+			config.active = (attr.values & 1);
 		} else {
 			//nothing
 		}
 	}
+
+	return config;
 }
 
 int GPIO::openLine(unsigned int offset, const LineConfig &config) {
-	if (getLine(offset) > 0) {
+	if (offset >= getLinesCount()) {
+		throw Exception(EX_ARGUMENT);
+	}
+
+	if (getLine(offset) >= 0) {
 		throw Exception(EX_OPERATION);
 	}
 
-	gpio_v2_line_request req;
-	memset(&req, 0, sizeof(req));
+	gpio_v2_line_request req { };
 	snprintf(req.consumer, sizeof(req.consumer) - 1, "wanhive");
 	req.offsets[0] = offset;
 	req.num_lines = 1;
 	req.config.flags = getFlags(config);
 
+	unsigned int attrIdx { };
 	if (config.debounce.on) {
-		req.config.num_attrs = 1;
-		req.config.attrs[0].mask = 1;
-		req.config.attrs[0].attr.id = GPIO_V2_LINE_ATTR_ID_DEBOUNCE;
-		req.config.attrs[0].attr.debounce_period_us = config.debounce.period;
+		req.config.attrs[attrIdx].mask = 1;
+		req.config.attrs[attrIdx].attr.id = GPIO_V2_LINE_ATTR_ID_DEBOUNCE;
+		req.config.attrs[attrIdx].attr.debounce_period_us =
+				config.debounce.period;
+		++attrIdx;
 	}
+
+	if (config.direction == LineDirection::OUTPUT
+			|| config.direction == LineDirection::BOTH) {
+		req.config.attrs[attrIdx].mask = 1;
+		req.config.attrs[attrIdx].attr.id = GPIO_V2_LINE_ATTR_ID_OUTPUT_VALUES;
+		req.config.attrs[attrIdx].attr.values = config.active ? 1 : 0;
+		++attrIdx;
+	}
+	req.config.num_attrs = attrIdx;
 
 	if (::ioctl(chip.get(), GPIO_V2_GET_LINE_IOCTL, &req) == -1) {
 		throw SystemException();
 	}
 
-	if (req.fd <= 0) {
+	if (req.fd < 0) {
 		throw Exception(EX_OPERATION);
 	}
 
@@ -416,18 +435,28 @@ int GPIO::openLine(unsigned int offset, const LineConfig &config) {
 
 void GPIO::configureLine(unsigned int offset, const LineConfig &config) const {
 	auto fd = getLine(offset);
-	if (fd <= 0) {
+	if (fd < 0) {
 		throw Exception(EX_RESOURCE);
 	}
-	gpio_v2_line_config req;
-	::memset(&req, 0, sizeof(req));
+	gpio_v2_line_config req { };
 	req.flags = getFlags(config);
+
+	unsigned int attrIdx { };
 	if (config.debounce.on) {
-		req.num_attrs = 1;
-		req.attrs[0].mask = 1;
-		req.attrs[0].attr.id = GPIO_V2_LINE_ATTR_ID_DEBOUNCE;
-		req.attrs[0].attr.debounce_period_us = config.debounce.period;
+		req.attrs[attrIdx].mask = 1;
+		req.attrs[attrIdx].attr.id = GPIO_V2_LINE_ATTR_ID_DEBOUNCE;
+		req.attrs[attrIdx].attr.debounce_period_us = config.debounce.period;
+		++attrIdx;
 	}
+
+	if (config.direction == LineDirection::OUTPUT
+			|| config.direction == LineDirection::BOTH) {
+		req.attrs[attrIdx].mask = 1;
+		req.attrs[attrIdx].attr.id = GPIO_V2_LINE_ATTR_ID_OUTPUT_VALUES;
+		req.attrs[attrIdx].attr.values = config.active ? 1 : 0;
+		++attrIdx;
+	}
+	req.num_attrs = attrIdx;
 
 	if (::ioctl(fd, GPIO_V2_LINE_SET_CONFIG_IOCTL, &req) == -1) {
 		throw SystemException();
@@ -436,7 +465,7 @@ void GPIO::configureLine(unsigned int offset, const LineConfig &config) const {
 
 void GPIO::closeLine(unsigned int offset) noexcept {
 	auto fd = getLine(offset);
-	if (fd > 0) {
+	if (fd >= 0) {
 		::close(fd);
 	}
 
@@ -456,8 +485,7 @@ int GPIO::getLine(unsigned int offset) const noexcept {
 }
 
 bool GPIO::read(unsigned int offset) const {
-	gpio_v2_line_values data;
-	memset(&data, 0, sizeof(data));
+	gpio_v2_line_values data { };
 	data.mask = 1;
 	if (ioctl(getLine(offset), GPIO_V2_LINE_GET_VALUES_IOCTL, &data) == -1) {
 		throw SystemException();
@@ -489,8 +517,7 @@ void GPIO::readEvent(unsigned int offset, LineEvent &event,
 }
 
 void GPIO::write(unsigned int offset, bool active) const {
-	gpio_v2_line_values data;
-	::memset(&data, 0, sizeof(data));
+	gpio_v2_line_values data { };
 	data.bits = active ? 1 : 0;
 	data.mask = 1;
 
@@ -501,8 +528,7 @@ void GPIO::write(unsigned int offset, bool active) const {
 
 void GPIO::printInfo() const noexcept {
 	try {
-		gpiochip_info ci;
-		::memset(&ci, 0, sizeof(ci));
+		gpiochip_info ci { };
 
 		if (::ioctl(chip.get(), GPIO_GET_CHIPINFO_IOCTL, &ci) == -1) {
 			throw SystemException();
@@ -513,8 +539,7 @@ void GPIO::printInfo() const noexcept {
 		printf("Number of lines: %u\n", ci.lines);
 
 		for (unsigned int i = 0; i < ci.lines; ++i) {
-			gpio_v2_line_info li;
-			::memset(&li, 0, sizeof(li));
+			gpio_v2_line_info li { };
 			li.offset = i;
 
 			if (::ioctl(chip.get(), GPIO_V2_GET_LINEINFO_IOCTL, &li) == -1) {
@@ -529,8 +554,7 @@ void GPIO::printInfo() const noexcept {
 				printf("Busy\n");
 			}
 
-			LineConfig lc;
-			bool value = false;
+			LineConfig lc { };
 			getConfiguration(li.flags, lc);
 			for (unsigned int n = 0; n < li.num_attrs; ++n) {
 				const auto &attr = li.attrs[n];
@@ -539,12 +563,14 @@ void GPIO::printInfo() const noexcept {
 					lc.debounce.period = attr.debounce_period_us;
 				} else if (attr.id == GPIO_V2_LINE_ATTR_ID_FLAGS) {
 					getConfiguration(attr.flags, lc);
+				} else if (attr.id == GPIO_V2_LINE_ATTR_ID_OUTPUT_VALUES) {
+					lc.active = (attr.values & 1);
 				} else {
-					value = attr.values;
+
 				}
 			}
 
-			printf("active: %s, attributes: %u\n", WH_BOOLF(value),
+			printf("active: %s, attributes: %u\n", WH_BOOLF(lc.active),
 					li.num_attrs);
 			printConfiguration(lc);
 		}
@@ -563,7 +589,7 @@ void GPIO::printConfiguration(const LineConfig &config) noexcept {
 }
 
 bool GPIO::setLine(int fd, unsigned int offset) noexcept {
-	if (fd <= 0) {
+	if (fd < 0) {
 		return false;
 	}
 
@@ -572,7 +598,7 @@ bool GPIO::setLine(int fd, unsigned int offset) noexcept {
 		return true;
 	}
 
-	if (oldfd > 0) {
+	if (oldfd >= 0) {
 		::close(oldfd);
 	}
 	return lines.put(fd, offset);
@@ -593,8 +619,7 @@ void GPIO::resetLines(unsigned int count) {
 }
 
 unsigned int GPIO::readLinesCount() {
-	gpiochip_info info;
-	memset(&info, 0, sizeof(info));
+	gpiochip_info info { };
 
 	if (::ioctl(chip.get(), GPIO_GET_CHIPINFO_IOCTL, &info) == -1) {
 		throw SystemException();

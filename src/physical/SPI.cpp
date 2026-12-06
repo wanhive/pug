@@ -55,22 +55,22 @@ uint32_t getMode(wanhive::SPIMode mode) noexcept {
 	case wanhive::SPIMode::MODE_3:
 		return SPI_MODE_3;
 	default:
-		return 0;
+		return SPI_MODE_0;
 	}
 }
 
 wanhive::SPIMode getMode(uint32_t mode) noexcept {
-	auto phase = (mode & SPI_CPHA) ? 0 : 1;
-	auto polarity = (mode & SPI_CPOL) ? 0 : 2;
-	switch (polarity + phase) {
-	case 0:
+	switch (mode & SPI_MODE_X_MASK) {
+	case SPI_MODE_0:
 		return wanhive::SPIMode::MODE_0;
-	case 1:
+	case SPI_MODE_1:
 		return wanhive::SPIMode::MODE_1;
-	case 2:
+	case SPI_MODE_2:
 		return wanhive::SPIMode::MODE_2;
-	default:
+	case SPI_MODE_3:
 		return wanhive::SPIMode::MODE_3;
+	default:
+		return wanhive::SPIMode::MODE_0;
 	}
 }
 
@@ -140,9 +140,9 @@ bool SPI::close() noexcept {
 }
 
 void SPI::getConfiguration(SPIConfig &cfg) const {
-	uint32_t mode = 0;
-	uint8_t bits = 0;
-	uint32_t speed = 0;
+	uint32_t mode { };
+	uint8_t bits { };
+	uint32_t speed { };
 	if (::ioctl(File::get(), SPI_IOC_RD_MODE32, &mode) == -1) {
 		throw SystemException();
 	} else if (ioctl(File::get(), SPI_IOC_RD_BITS_PER_WORD, &bits) == -1) {
@@ -158,6 +158,10 @@ void SPI::getConfiguration(SPIConfig &cfg) const {
 }
 
 void SPI::setConfiguration(const SPIConfig &cfg) const {
+	if (cfg.bits > 0xff || cfg.speed > 0xffffffffUL) {
+		throw Exception(EX_ARGUMENT);
+	}
+
 	uint32_t speed = cfg.speed;
 	uint8_t bits = cfg.bits;
 	uint32_t mode = (cfg.flags & SPI_MODE_USER_MASK);
@@ -176,29 +180,27 @@ void SPI::setConfiguration(const SPIConfig &cfg) const {
 
 void SPI::transfer(const void *tx, unsigned int txBytes, void *rx,
 		unsigned int rxBytes) const {
-	if (!tx && !txBytes && !rx && !rxBytes) {
-		return;
+	if ((!tx && txBytes) || (!rx && rxBytes)) {
+		throw Exception(EX_ARGUMENT);
 	}
 
-	struct spi_ioc_transfer sit[2];
-	struct spi_ioc_transfer *sv = nullptr;
-	unsigned int n = 0;
+	struct spi_ioc_transfer sit[2] { };
+	struct spi_ioc_transfer *sv { };
+	unsigned int n { };
 
 	if (tx && txBytes) {
-		memset(&sit[0], 0, sizeof(sit[0]));
 		sv = &sit[0];
 		n += 1;
-		sit[0].tx_buf = (__u64 ) tx;
+		sit[0].tx_buf = reinterpret_cast<uintptr_t>(tx);
 		sit[0].len = txBytes;
 	}
 
 	if (rx && rxBytes) {
-		memset(&sit[1], 0, sizeof(sit[1]));
 		if (!sv) {
 			sv = &sit[1];
 		}
 		n += 1;
-		sit[1].rx_buf = (__u64 ) rx;
+		sit[1].rx_buf = reinterpret_cast<uintptr_t>(rx);
 		sit[1].len = rxBytes;
 	}
 
@@ -210,15 +212,18 @@ void SPI::transfer(const void *tx, unsigned int txBytes, void *rx,
 }
 
 void SPI::transfer(const void *tx, void *rx, unsigned int bytes) const {
-	if ((!tx && !rx) || !bytes) {
+	if (!tx && !rx && bytes) {
+		throw Exception(EX_ARGUMENT);
+	}
+
+	if (!bytes) {
 		return;
 	}
 
-	struct spi_ioc_transfer sit;
-	memset(&sit, 0, sizeof(sit));
+	struct spi_ioc_transfer sit { };
 
-	sit.tx_buf = (__u64 ) tx;
-	sit.rx_buf = (__u64 ) rx;
+	sit.tx_buf = reinterpret_cast<uintptr_t>(tx);
+	sit.rx_buf = reinterpret_cast<uintptr_t>(rx);
 	sit.len = bytes;
 
 	if (::ioctl(File::get(), SPI_IOC_MESSAGE(1), &sit) == -1) {

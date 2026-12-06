@@ -106,7 +106,7 @@ void TerminalConfig::setControl(unsigned int option, cc_t value) noexcept {
 	}
 }
 
-speed_t TerminalConfig::getBaud(TerminalQueue tq) noexcept {
+speed_t TerminalConfig::getBaud(TerminalQueue tq) const noexcept {
 	switch (tq) {
 	case TerminalQueue::INPUT:
 		return ::cfgetispeed(&cfg);
@@ -145,13 +145,13 @@ bool TerminalConfig::equal(const TerminalConfig &tc) const noexcept {
 		return false;
 	} else if (cfg.c_iflag != tc.cfg.c_iflag) {
 		return false;
-	} else if (cfg.c_ispeed != tc.cfg.c_ispeed) {
+	} else if (::cfgetispeed(&cfg) != ::cfgetispeed(&tc.cfg)) {
 		return false;
 	} else if (cfg.c_lflag != tc.cfg.c_lflag) {
 		return false;
 	} else if (cfg.c_oflag != tc.cfg.c_oflag) {
 		return false;
-	} else if (cfg.c_ospeed != tc.cfg.c_ospeed) {
+	} else if (::cfgetospeed(&cfg) != ::cfgetospeed(&tc.cfg)) {
 		return false;
 	} else if (::memcmp(cfg.c_cc, tc.cfg.c_cc, sizeof(cfg.c_cc)) != 0) {
 		return false;

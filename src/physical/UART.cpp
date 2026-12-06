@@ -21,6 +21,7 @@
  */
 
 #include "UART.h"
+#include <wanhive/base/common/BaseException.h>
 
 namespace {
 
@@ -69,6 +70,7 @@ void setStopBits(wanhive::TerminalConfig &tc, wanhive::StopBits bits) noexcept {
 		tc.setFlag(wanhive::TerminalMode::FLOW, CSTOPB);
 		break;
 	default:
+		tc.maskFlag(wanhive::TerminalMode::FLOW, ~(CSTOPB));
 		break;
 	}
 }
@@ -83,7 +85,7 @@ void setFlowControl(wanhive::TerminalConfig &tc, bool enable) noexcept {
 
 void setBlockingMode(wanhive::TerminalConfig &tc, bool block) noexcept {
 	tc.setControl(VTIME, 0);
-	tc.setControl(VMIN, 1);
+	tc.setControl(VMIN, block ? 1 : 0);
 }
 
 }  // namespace
@@ -94,9 +96,8 @@ UART::UART() noexcept {
 
 }
 
-UART::UART(const char *path, const UARTConfig &cfg) :
-		Terminal { path, (OPEN_FLAGS | (cfg.block ? 0 : O_NONBLOCK)) } {
-	configure(cfg);
+UART::UART(const char *path, const UARTConfig &cfg) {
+	open(path, cfg);
 }
 
 UART::~UART() {
@@ -104,8 +105,13 @@ UART::~UART() {
 }
 
 void UART::open(const char *path, const UARTConfig &cfg) {
-	Terminal::open(path, (OPEN_FLAGS | (cfg.block ? 0 : O_NONBLOCK)));
-	configure(cfg);
+	try {
+		Terminal::open(path, (OPEN_FLAGS | (cfg.block ? 0 : O_NONBLOCK)));
+		configure(cfg);
+	} catch (const BaseException &e) {
+		Terminal::close();
+		throw;
+	}
 }
 
 bool UART::close() noexcept {
@@ -121,6 +127,7 @@ void UART::configure(const UARTConfig &cfg) const {
 	setParity(tc, cfg.parity);
 	setStopBits(tc, cfg.stop);
 	setFlowControl(tc, cfg.flow);
+	tc.setFlag(TerminalMode::FLOW, (CREAD | CLOCAL));
 	setBlockingMode(tc, cfg.block);
 	setAttribute(tc);
 }

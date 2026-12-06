@@ -64,6 +64,7 @@ void Terminal::open(int fd) {
 
 void Terminal::open(const char *path, int flags) {
 	try {
+		close();
 		File::open(path, flags);
 		if (test(File::get())) {
 			getAttribute(original);
@@ -81,6 +82,10 @@ int Terminal::release() noexcept {
 }
 
 bool Terminal::close() noexcept {
+	try {
+		restore();
+	} catch (...) {
+	}
 	return File::close();
 }
 
@@ -103,14 +108,16 @@ void Terminal::setAttribute(const TerminalConfig &tc, int when) const {
 }
 
 void Terminal::restore() const {
-	setAttribute(original, TCSAFLUSH);
+	if (File::get() >= 0) {
+		setAttribute(original, TCSAFLUSH);
+	}
 }
 
 void Terminal::deviceName(char *buffer, size_t size) const {
 	if (!buffer || !size) {
 		throw Exception(EX_ARGUMENT);
-	} else if (::ttyname_r(File::get(), buffer, size) == -1) {
-		throw SystemException();
+	} else if (auto e = ::ttyname_r(File::get(), buffer, size); e != 0) {
+		throw SystemException(e);
 	} else {
 		return;
 	}

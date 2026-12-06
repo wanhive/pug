@@ -130,12 +130,12 @@ public:
 	 * Selects a device for communication.
 	 * @param address device's address
 	 */
-	void setDevice(unsigned int address);
+	void setAddress(unsigned int address);
 	/**
 	 * Returns the selected device's address.
 	 * @return device's address, or invalid address if not applicable
 	 */
-	unsigned int getDevice() const noexcept;
+	unsigned int getAddress() const noexcept;
 	/**
 	 * Enables or disables ten bit I2C address.
 	 * @param enable true to enable, false to disable
@@ -178,8 +178,8 @@ public:
 	 */
 	void generalCallReset() const;
 private:
-	void setTenBit(bool enable, bool force);
-	bool rollback(const I2CDevice &original) noexcept;
+	void setDevice(const I2CDevice &device);
+	bool rollback(const I2CDevice &original, bool wasSelected) noexcept;
 	void clear() noexcept;
 	static bool validate(const I2CDevice &device) noexcept;
 public:

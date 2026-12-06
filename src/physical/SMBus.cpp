@@ -16,7 +16,7 @@
  * GNU General Public License for more details.
 
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <https://gnu.org>.
  *
  */
 
@@ -30,7 +30,15 @@ extern "C" {
 
 namespace wanhive {
 
+static_assert(SMBus::MAX_BLOCK_SIZE == I2C_SMBUS_BLOCK_MAX,
+		"SMBus::MAX_BLOCK_SIZE mismatch with I2C_SMBUS_BLOCK_MAX");
+
 SMBus::SMBus() noexcept {
+
+}
+
+SMBus::SMBus(unsigned int bus) :
+		I2C { bus } {
 
 }
 
@@ -41,6 +49,11 @@ SMBus::SMBus(unsigned int bus, unsigned int address) :
 
 SMBus::SMBus(unsigned int bus, const SMBusDevice &device) :
 		I2C { bus, { device.address, false, device.pec } } {
+
+}
+
+SMBus::SMBus(const char *path) :
+		I2C { path } {
 
 }
 
@@ -86,12 +99,12 @@ bool SMBus::close() noexcept {
 	return I2C::close();
 }
 
-void SMBus::setDevice(unsigned int address) {
-	I2C::setDevice(address);
+void SMBus::setAddress(unsigned int address) {
+	I2C::setAddress(address);
 }
 
-unsigned int SMBus::getDevice() const noexcept {
-	return I2C::getDevice();
+unsigned int SMBus::getAddress() const noexcept {
+	return I2C::getAddress();
 }
 
 void SMBus::setErrorChecking(bool enable) {
@@ -116,12 +129,14 @@ unsigned long SMBus::capabilities() const noexcept {
 
 unsigned int SMBus::read(unsigned char command, unsigned int count,
 		void *buffer) const {
-	if (count > I2C_SMBUS_BLOCK_MAX) {
+	if (count == 0) {
+		return 0;
+	} else if (count > MAX_BLOCK_SIZE) {
 		throw Exception(EX_OVERFLOW);
 	}
 
 	auto rv = i2c_smbus_read_i2c_block_data(File::get(), command, count,
-			(unsigned char*) buffer);
+			static_cast<unsigned char*>(buffer));
 	if (rv < 0) {
 		throw SystemException();
 	} else {
@@ -131,12 +146,39 @@ unsigned int SMBus::read(unsigned char command, unsigned int count,
 
 void SMBus::write(unsigned char command, unsigned int count,
 		const void *buffer) const {
-	if (count > I2C_SMBUS_BLOCK_MAX) {
+	if (count == 0) {
+		return;
+	} else if (count > MAX_BLOCK_SIZE) {
 		throw Exception(EX_OVERFLOW);
 	}
 
 	auto rv = i2c_smbus_write_i2c_block_data(File::get(), command, count,
-			(const unsigned char*) buffer);
+			static_cast<const unsigned char*>(buffer));
+	if (rv < 0) {
+		throw SystemException();
+	}
+}
+
+unsigned int SMBus::readBlock(unsigned char command, void *buffer) const {
+	auto rv = i2c_smbus_read_block_data(File::get(), command,
+			static_cast<unsigned char*>(buffer));
+	if (rv < 0) {
+		throw SystemException();
+	} else {
+		return rv;
+	}
+}
+
+void SMBus::writeBlock(unsigned char command, unsigned int count,
+		const void *buffer) const {
+	if (count == 0) {
+		return;
+	} else if (count > MAX_BLOCK_SIZE) {
+		throw Exception(EX_OVERFLOW);
+	}
+
+	auto rv = i2c_smbus_write_block_data(File::get(), command, count,
+			static_cast<const unsigned char*>(buffer));
 	if (rv < 0) {
 		throw SystemException();
 	}
@@ -215,19 +257,19 @@ void SMBus::write(unsigned char value) const {
 }
 
 void SMBus::quickWrite(unsigned char value) const {
-	if (i2c_smbus_write_quick(File::get(), value) < 0) {
+	if (i2c_smbus_write_quick(File::get(), value ? 1 : 0) < 0) {
 		throw SystemException();
 	}
 }
 
 unsigned int SMBus::process(unsigned char command, unsigned int count,
 		void *buffer) const {
-	if (count == 0 || count > (I2C_SMBUS_BLOCK_MAX - 1)) {
-		throw Exception(EX_OVERFLOW);
+	if ((count == 0) || (count > (MAX_BLOCK_SIZE - 1))) {
+		throw Exception(EX_ARGUMENT);
 	}
 
 	auto rv = i2c_smbus_block_process_call(File::get(), command, count,
-			(unsigned char*) buffer);
+			static_cast<unsigned char*>(buffer));
 	if (rv < 0) {
 		throw SystemException();
 	} else {

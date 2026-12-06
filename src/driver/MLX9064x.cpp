@@ -71,12 +71,12 @@ void MLX9064x::readReg(uint16_t command, uint16_t count, uint16_t *data) const {
 	i2c_rdwr_ioctl_data iodata { };
 	i2c_msg msgs[2] { };
 	uint8_t cmd[2] = { (uint8_t) (command >> 8), (uint8_t) (command & 0xFF) };
-	msgs[0].addr = getDevice();
+	msgs[0].addr = getAddress();
 	msgs[0].flags = 0;
 	msgs[0].len = 2;
 	msgs[0].buf = cmd;
 
-	msgs[1].addr = getDevice();
+	msgs[1].addr = getAddress();
 	msgs[1].flags = I2C_M_RD;
 	msgs[1].len = bytes;
 	msgs[1].buf = (uint8_t*) data;
@@ -99,7 +99,7 @@ void MLX9064x::writeReg(uint16_t command, uint16_t data) const {
 
 	uint8_t cmd[8] = { (uint8_t) (command >> 8), (uint8_t) (command & 0xFF),
 			(uint8_t) (data >> 8), (uint8_t) (data & 0xFF) };
-	msg.addr = getDevice();
+	msg.addr = getAddress();
 	msg.flags = 0;
 	msg.len = 4;
 	msg.buf = cmd;

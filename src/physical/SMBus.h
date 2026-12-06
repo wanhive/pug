@@ -16,7 +16,7 @@
  * GNU General Public License for more details.
 
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <https://gnu.org>.
  *
  */
 
@@ -46,6 +46,11 @@ public:
 	 */
 	SMBus() noexcept;
 	/**
+	 * Constructor: opens an SMBus adapter (doesn't open a device).
+	 * @param bus adapter's identifier
+	 */
+	SMBus(unsigned int bus);
+	/**
 	 * Constructor: opens a device.
 	 * @param bus adapter's identifier
 	 * @param address device's 7-bit address
@@ -57,6 +62,11 @@ public:
 	 * @param device device's specification
 	 */
 	SMBus(unsigned int bus, const SMBusDevice &device);
+	/**
+	 * Constructor: opens an SMBus adapter (doesn't open a device).
+	 * @param path adapter's pathname
+	 */
+	SMBus(const char *path);
 	/**
 	 * Constructor: opens a device.
 	 * @param path adapter's pathname
@@ -75,35 +85,35 @@ public:
 	~SMBus();
 	//-----------------------------------------------------------------
 	/**
-	 * Opens a SMBus adapter (doesn't open a device).
+	 * Opens an SMBus adapter (doesn't open a device).
 	 * @param bus adapter's identifier
 	 */
 	void open(unsigned int bus);
 	/**
-	 * Opens a SMBus device.
+	 * Opens an SMBus device.
 	 * @param bus adapter's identifier
 	 * @param address device's 7-bit address
 	 */
 	void open(unsigned int bus, unsigned int address);
 	/**
-	 * Opens a SMBus device.
+	 * Opens an SMBus device.
 	 * @param bus adapter's identifier
 	 * @param device device's specification
 	 */
 	void open(unsigned int bus, const SMBusDevice &device);
 	/**
-	 * Opens a SMBus adapter (doesn't open a device).
+	 * Opens an SMBus adapter (doesn't open a device).
 	 * @param path adapter's pathname
 	 */
 	void open(const char *path);
 	/**
-	 * Opens a SMBus device.
+	 * Opens an SMBus device.
 	 * @param path adapter's pathname
 	 * @param address device's 7-bit address
 	 */
 	void open(const char *path, unsigned int address);
 	/**
-	 * Opens a SMBus device.
+	 * Opens an SMBus device.
 	 * @param path adapter's pathname
 	 * @param device device's properties
 	 */
@@ -118,12 +128,12 @@ public:
 	 * Selects a device for communication.
 	 * @param address device's address
 	 */
-	void setDevice(unsigned int address);
+	void setAddress(unsigned int address);
 	/**
 	 * Returns the selected device's address.
 	 * @return device's address, or invalid address if not applicable
 	 */
-	unsigned int getDevice() const noexcept;
+	unsigned int getAddress() const noexcept;
 	/**
 	 * Enables or disables SMBus packet error checking.
 	 * @param enable true to enable, false to disable
@@ -153,21 +163,39 @@ public:
 	unsigned long capabilities() const noexcept;
 	//-----------------------------------------------------------------
 	/**
-	 * Reads a block of up to 32 bytes from a device.
+	 * I2C block read: reads up to 32 bytes from a device.
 	 * @param command register selector
-	 * @param count number of bytes to read
+	 * @param count number of bytes to read (0 to 32; 0 is a no-op)
 	 * @param buffer stores the incoming data
 	 * @return number of bytes read from the device
 	 */
 	unsigned int read(unsigned char command, unsigned int count,
 			void *buffer) const;
 	/**
-	 * Writes a block of up to 32 bytes to a device.
+	 * I2C block write: writes up to 32 bytes to a device.
 	 * @param command designated register
-	 * @param count number of bytes to write
+	 * @param count number of bytes to write (0 to 32; 0 is a no-op)
 	 * @param buffer data to write
 	 */
 	void write(unsigned char command, unsigned int count,
+			const void *buffer) const;
+	//-----------------------------------------------------------------
+	/**
+	 * SMBus block read: reads a variable-length block of up to 32 bytes from a
+	 * device (the device supplies the byte count).
+	 * @param command register selector
+	 * @param buffer stores the incoming data (must be at least 32 bytes)
+	 * @return number of bytes read from the device
+	 */
+	unsigned int readBlock(unsigned char command, void *buffer) const;
+	/**
+	 * SMBus block write: writes a block of up to 32 bytes to a device (preceded
+	 * by the byte count on the bus).
+	 * @param command designated register
+	 * @param count number of bytes to write (0 to 32; 0 is a no-op)
+	 * @param buffer data to write
+	 */
+	void writeBlock(unsigned char command, unsigned int count,
 			const void *buffer) const;
 	//-----------------------------------------------------------------
 	/**
@@ -225,18 +253,18 @@ public:
 	void write(unsigned char value) const;
 	//-----------------------------------------------------------------
 	/**
-	 * Quick write (for probing): sends a single bit to a device.
-	 * @param value value to write
+	 * Quick write (for probing): sends a single R/W bit to a device.
+	 * @param value 0 for write bit, non-zero for read bit
 	 */
 	void quickWrite(unsigned char value) const;
 	//-----------------------------------------------------------------
 	/**
-	 * Process call: sends 1 to 31 bytes of data to a device, and reads 1 to 31
-	 * bytes of data in return.
+	 * Block process call: sends 1 to 31 bytes of data to a device, and reads up
+	 * to 32 bytes of data in return.
 	 * @param command register selector
-	 * @param count number of bytes to write
-	 * @param buffer value-result argument to provide the outgoing data and
-	 * store the received data.
+	 * @param count number of bytes to write (1 to 31)
+	 * @param buffer value-result argument providing the outgoing data and
+	 * storing the received data (must be at least 32 bytes)
 	 * @return number of received bytes
 	 */
 	unsigned int process(unsigned char command, unsigned int count,
@@ -252,6 +280,8 @@ public:
 public:
 	/*! Invalid SMBus address */
 	static constexpr unsigned int INVALID_ADDRESS = I2C::INVALID_ADDRESS;
+	/*! Maximum SMBus block transfer size in bytes */
+	static constexpr unsigned int MAX_BLOCK_SIZE = 32;
 };
 
 } /* namespace wanhive */

@@ -74,9 +74,9 @@ public:
 	/**
 	 * Fetches a gpio line's configuration without opening it.
 	 * @param offset gpio line's index
-	 * @param config stores the configuration data
+	 * @return configuration data
 	 */
-	void getLineConfiguration(unsigned int offset, LineConfig &config) const;
+	LineConfig getLineConfiguration(unsigned int offset) const;
 	//-----------------------------------------------------------------
 	/**
 	 * Opens a gpio line.

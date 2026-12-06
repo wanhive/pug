@@ -141,10 +141,13 @@ bool I2C::close() noexcept {
 	return File::close();
 }
 
-void I2C::setDevice(unsigned int address) {
-	if (selected && (address == device.address)) {
+void I2C::setAddress(unsigned int address) {
+	if (!validate( { address, device.tenbit, device.pec })) {
+		throw Exception(EX_ARGUMENT);
+	} else if (selected && (address == device.address)) {
 		return;
-	} else if (::ioctl(File::get(), I2C_SLAVE, address) == -1) {
+	} else if (::ioctl(File::get(), I2C_SLAVE,
+			static_cast<unsigned long>(address)) == -1) {
 		throw SystemException();
 	} else {
 		device.address = address;
@@ -152,12 +155,23 @@ void I2C::setDevice(unsigned int address) {
 	}
 }
 
-unsigned int I2C::getDevice() const noexcept {
+unsigned int I2C::getAddress() const noexcept {
 	return selected ? device.address : INVALID_ADDRESS;
 }
 
 void I2C::setTenBit(bool enable) {
-	setTenBit(enable, false);
+	if (enable == device.tenbit) {
+		return;
+	} else if (enable && !(functions & I2C_FUNC_10BIT_ADDR)) {
+		throw Exception(EX_OPERATION);
+	} else if (!enable && selected
+			&& !validate( { device.address, false, device.pec })) {
+		throw Exception(EX_ARGUMENT);
+	} else if (::ioctl(File::get(), I2C_TENBIT, (enable ? 1UL : 0UL)) == -1) {
+		throw SystemException();
+	} else {
+		device.tenbit = enable;
+	}
 }
 
 bool I2C::isTenBit() const noexcept {
@@ -169,7 +183,7 @@ void I2C::setErrorChecking(bool enable) {
 		return;
 	} else if (enable && !(functions & (I2C_FUNC_SMBUS_PEC | I2C_FUNC_I2C))) {
 		throw Exception(EX_OPERATION);
-	} else if (::ioctl(File::get(), I2C_PEC, (enable ? 1 : 0)) == -1) {
+	} else if (::ioctl(File::get(), I2C_PEC, (enable ? 1UL : 0UL)) == -1) {
 		throw SystemException();
 	} else {
 		device.pec = enable;
@@ -190,12 +204,11 @@ void I2C::select(const I2CDevice &device) {
 	}
 
 	auto original = this->device;
+	auto wasSelected = this->selected;
 	try {
-		setTenBit(device.tenbit, true);
-		setErrorChecking(device.pec);
-		setDevice(device.address);
+		setDevice(device);
 	} catch (const BaseException &e) {
-		rollback(original);
+		rollback(original, wasSelected);
 		throw;
 	}
 }
@@ -225,24 +238,24 @@ void I2C::generalCallReset() const {
 	}
 }
 
-void I2C::setTenBit(bool enable, bool force) {
-	if (enable == device.tenbit) {
-		return;
-	} else if (enable && !(functions & I2C_FUNC_10BIT_ADDR)) {
-		throw Exception(EX_OPERATION);
-	} else if (!enable && !force && selected && (device.address > MAX_7BIT)) {
-		throw Exception(EX_ARGUMENT);
-	} else if (::ioctl(File::get(), I2C_TENBIT, (enable ? 1 : 0)) == -1) {
-		throw SystemException();
+void I2C::setDevice(const I2CDevice &device) {
+	if (device.tenbit) {
+		setTenBit(true);
+		setAddress(device.address);
 	} else {
-		device.tenbit = enable;
+		setAddress(device.address);
+		setTenBit(false);
 	}
+	setErrorChecking(device.pec);
 }
 
-bool I2C::rollback(const I2CDevice &original) noexcept {
+bool I2C::rollback(const I2CDevice &original, bool wasSelected) noexcept {
 	try {
-		if (original.address == device.address) {
-			setTenBit(original.tenbit, true);
+		if (wasSelected) {
+			setDevice(original);
+			return true;
+		} else if (!selected) {
+			setTenBit(original.tenbit);
 			setErrorChecking(original.pec);
 			return true;
 		} else {
@@ -263,7 +276,7 @@ void I2C::clear() noexcept {
 
 bool I2C::validate(const I2CDevice &device) noexcept {
 	if (!device.tenbit) {
-		return (device.address <= MAX_7BIT);
+		return ((device.address > 0) && (device.address <= MAX_7BIT));
 	} else {
 		return (device.address <= MAX_10BIT);
 	}

@@ -109,7 +109,7 @@ public:
 	 * @param tq queue selector
 	 * @return baud rate
 	 */
-	speed_t getBaud(TerminalQueue tq) noexcept;
+	speed_t getBaud(TerminalQueue tq) const noexcept;
 	/**
 	 * Wrapper for cfsetispeed(3) and cfsetospeed(3): sets new baud rate.
 	 * @param tq queue selector

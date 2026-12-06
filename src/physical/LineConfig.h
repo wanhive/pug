@@ -111,6 +111,8 @@ struct LineConfig {
 	LineDebounce debounce;
 	/*! Reports line's busy state */
 	bool busy { false };
+	/*! Line's active state */
+	bool active { false };
 };
 
 }  // namespace wanhive

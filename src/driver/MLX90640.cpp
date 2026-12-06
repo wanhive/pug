@@ -515,10 +515,12 @@ bool MLX90640::readFrameData(uint16_t *frameData) const {
 		begin();
 	}
 
-	if (validateAuxData(aux)) {
-		for (unsigned cnt = 0; cnt < AUX_DATA_COUNT; cnt++) {
-			frameData[cnt + PIXELS] = aux[cnt];
-		}
+	if (!validateAuxData(aux)) {
+		throw Exception(EX_OPERATION);
+	}
+
+	for (unsigned cnt = 0; cnt < AUX_DATA_COUNT; cnt++) {
+		frameData[cnt + PIXELS] = aux[cnt];
 	}
 
 	if (!validateFrameData(frameData)) {
@@ -1147,7 +1149,7 @@ void MLX90640::badPixelsCorrection(const uint16_t *pixels,
 
 	pix = 0;
 	auto to = target.data;
-	while (pixels[pix] != 0xFFFF) {
+	while ((pix < 5) && (pixels[pix] != 0xFFFF)) {
 		line = pixels[pix] >> 5;
 		column = pixels[pix] - (line << 5);
 

@@ -22,6 +22,12 @@
 
 #include "PWM.h"
 
+namespace {
+
+constexpr double MICRO = 1000000;
+
+}  // namespace
+
 namespace wanhive {
 
 PWM::PWM(unsigned int frequency, unsigned int bus, unsigned int address) :
@@ -39,8 +45,8 @@ PWM::~PWM() {
 }
 
 void PWM::servo(unsigned int pin, unsigned int value) const {
-	unsigned int pwm = ((PWM_MAX * (value * _frequency / 1000000.0)) + 0.5);
-	pwmWrite(pin, pwm);
+	auto pwm = ((PWM_MAX * (value * _frequency / MICRO)) + 0.5);
+	pwmWrite(pin, static_cast<unsigned int>(pwm));
 }
 
 void PWM::high(unsigned int pin) const {

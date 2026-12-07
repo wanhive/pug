@@ -144,19 +144,18 @@ bool I2C::close() noexcept {
 void I2C::setAddress(unsigned int address) {
 	if (!validate( { address, device.tenbit, device.pec })) {
 		throw Exception(EX_ARGUMENT);
-	} else if (selected && (address == device.address)) {
+	} else if (selected() && (address == device.address)) {
 		return;
 	} else if (::ioctl(File::get(), I2C_SLAVE,
 			static_cast<unsigned long>(address)) == -1) {
 		throw SystemException();
 	} else {
 		device.address = address;
-		selected = true;
 	}
 }
 
 unsigned int I2C::getAddress() const noexcept {
-	return selected ? device.address : INVALID_ADDRESS;
+	return device.address;
 }
 
 void I2C::setTenBit(bool enable) {
@@ -164,8 +163,8 @@ void I2C::setTenBit(bool enable) {
 		return;
 	} else if (enable && !(functions & I2C_FUNC_10BIT_ADDR)) {
 		throw Exception(EX_OPERATION);
-	} else if (!enable && selected
-			&& !validate( { device.address, false, device.pec })) {
+	} else if (!enable && selected() && !validate( { device.address, false,
+			device.pec })) {
 		throw Exception(EX_ARGUMENT);
 	} else if (::ioctl(File::get(), I2C_TENBIT, (enable ? 1UL : 0UL)) == -1) {
 		throw SystemException();
@@ -204,11 +203,10 @@ void I2C::select(const I2CDevice &device) {
 	}
 
 	auto original = this->device;
-	auto wasSelected = this->selected;
 	try {
 		setDevice(device);
 	} catch (const BaseException &e) {
-		rollback(original, wasSelected);
+		rollback(original);
 		throw;
 	}
 }
@@ -238,6 +236,10 @@ void I2C::generalCallReset() const {
 	}
 }
 
+bool I2C::selected() const noexcept {
+	return device.address != INVALID_ADDRESS;
+}
+
 void I2C::setDevice(const I2CDevice &device) {
 	if (device.tenbit) {
 		setTenBit(true);
@@ -249,12 +251,12 @@ void I2C::setDevice(const I2CDevice &device) {
 	setErrorChecking(device.pec);
 }
 
-bool I2C::rollback(const I2CDevice &original, bool wasSelected) noexcept {
+bool I2C::rollback(const I2CDevice &original) noexcept {
 	try {
-		if (wasSelected) {
+		if (original.address != INVALID_ADDRESS) {
 			setDevice(original);
 			return true;
-		} else if (!selected) {
+		} else if (!selected()) {
 			setTenBit(original.tenbit);
 			setErrorChecking(original.pec);
 			return true;
@@ -270,8 +272,7 @@ bool I2C::rollback(const I2CDevice &original, bool wasSelected) noexcept {
 
 void I2C::clear() noexcept {
 	functions = { };
-	device = { };
-	selected = { };
+	device = { INVALID_ADDRESS, false, false };
 }
 
 bool I2C::validate(const I2CDevice &device) noexcept {

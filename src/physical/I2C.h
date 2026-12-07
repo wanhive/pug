@@ -178,8 +178,9 @@ public:
 	 */
 	void generalCallReset() const;
 private:
+	bool selected() const noexcept;
 	void setDevice(const I2CDevice &device);
-	bool rollback(const I2CDevice &original, bool wasSelected) noexcept;
+	bool rollback(const I2CDevice &original) noexcept;
 	void clear() noexcept;
 	static bool validate(const I2CDevice &device) noexcept;
 public:
@@ -188,7 +189,6 @@ public:
 private:
 	unsigned long functions;
 	I2CDevice device;
-	bool selected;
 };
 
 } /* namespace wanhive */

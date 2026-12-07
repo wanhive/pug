@@ -34,18 +34,34 @@ constexpr unsigned char HI_THRESHOLD_REG = 0x03; //Hi_thresh register
 
 namespace wanhive {
 
+ADS111x::ADS111x() noexcept {
+
+}
+
 ADS111x::ADS111x(unsigned int bus, unsigned int address) :
-		SMBus(bus, address) {
+		SMBus { bus, address } {
 
 }
 
 ADS111x::ADS111x(const char *path, unsigned int address) :
-		SMBus(path, address) {
+		SMBus { path, address } {
 
 }
 
 ADS111x::~ADS111x() {
 
+}
+
+void ADS111x::open(unsigned int bus, unsigned int address) {
+	SMBus::open(bus, address);
+}
+
+void ADS111x::open(const char *path, unsigned int address) {
+	SMBus::open(path, address);
+}
+
+bool ADS111x::close() noexcept {
+	return SMBus::close();
 }
 
 unsigned short ADS111x::getConversion() const {
@@ -76,7 +92,8 @@ void ADS111x::setHighThreshold(unsigned short value) const {
 	SMBus::write(HI_THRESHOLD_REG, htobe16(value));
 }
 
-void ADS111x::decode(unsigned short value, ADS111xConfig &config) noexcept {
+ADS111xConfig ADS111x::decode(unsigned short value) noexcept {
+	ADS111xConfig config { };
 	config.queue = value & 0b11;
 	config.latch = (value >> 2) & 0b1;
 	config.polarity = (value >> 3) & 0b1;
@@ -86,6 +103,7 @@ void ADS111x::decode(unsigned short value, ADS111xConfig &config) noexcept {
 	config.gain = (value >> 9) & 0b111;
 	config.mux = (value >> 12) & 0b111;
 	config.status = (value >> 15) & 0b1;
+	return config;
 }
 
 unsigned short ADS111x::encode(const ADS111xConfig &config) noexcept {

@@ -92,18 +92,47 @@ constexpr float SCALEALPHA = 0.000001;
 
 namespace wanhive {
 
+MLX90640::MLX90640() noexcept {
+	clear();
+}
+
 MLX90640::MLX90640(unsigned int bus, unsigned int address) :
-		MLX9064x(bus, address) {
+		MLX9064x { bus, address } {
 	setup();
 }
 
 MLX90640::MLX90640(const char *path, unsigned int address) :
-		MLX9064x(path, address) {
+		MLX9064x { path, address } {
 	setup();
 }
 
 MLX90640::~MLX90640() {
 
+}
+
+void MLX90640::open(unsigned int bus, unsigned int address) {
+	try {
+		MLX9064x::open(bus, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+void MLX90640::open(const char *path, unsigned int address) {
+	try {
+		MLX9064x::open(path, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+bool MLX90640::close() noexcept {
+	clear();
+	return MLX9064x::close();
 }
 
 void MLX90640::setup() {
@@ -1211,6 +1240,10 @@ void MLX90640::badPixelsCorrection(const uint16_t *pixels,
 		}
 		pix = pix + 1;
 	}
+}
+
+void MLX90640::clear() noexcept {
+	params = { };
 }
 
 } /* namespace wanhive */

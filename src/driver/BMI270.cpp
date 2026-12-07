@@ -866,18 +866,47 @@ wanhive::BMI270AuxOdr parseAuxOdr(unsigned char c) {
 
 namespace wanhive {
 
+BMI270::BMI270() noexcept {
+	clear();
+}
+
 BMI270::BMI270(unsigned int bus, unsigned int address) :
-		SMBus(bus, address) {
+		SMBus { bus, address } {
 	setup();
 }
 
 BMI270::BMI270(const char *path, unsigned int address) :
-		SMBus(path, address) {
+		SMBus { path, address } {
 	setup();
 }
 
 BMI270::~BMI270() {
 
+}
+
+void BMI270::open(unsigned int bus, unsigned int address) {
+	try {
+		SMBus::open(bus, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+void BMI270::open(const char *path, unsigned int address) {
+	try {
+		SMBus::open(path, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+bool BMI270::close() noexcept {
+	clear();
+	return SMBus::close();
 }
 
 void BMI270::setup() {
@@ -1135,6 +1164,10 @@ void BMI270::setFeature(unsigned char command, unsigned char feature,
 
 bool BMI270::isFeature(unsigned char command, unsigned char feature) const {
 	return (SMBus::readByte(command) & feature);
+}
+
+void BMI270::clear() noexcept {
+	dev = { };
 }
 
 } /* namespace wanhive */

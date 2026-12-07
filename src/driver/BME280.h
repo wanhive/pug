@@ -158,21 +158,44 @@ struct BME280Data {
 class BME280: protected SMBus {
 public:
 	/**
-	 * Constructor: initializes the sensor.
-	 * @param bus i2c adapter's identifier
-	 * @param address device identifier (typically 0x77)
+	 * Constructor: creates an uninitialized instance.
 	 */
-	BME280(unsigned int bus, unsigned int address = I2C_ADDR_SEC);
+	BME280() noexcept;
 	/**
 	 * Constructor: initializes the sensor.
-	 * @param path i2c adapter's pathname
-	 * @param address device identifier (typically 0x77)
+	 * @param bus adapter's identifier
+	 * @param address device identifier
 	 */
-	BME280(const char *path, unsigned int address = I2C_ADDR_SEC);
+	BME280(unsigned int bus, unsigned int address = ADDRESS_HIGH);
 	/**
-	 * Destructor: closes the i2c bus.
+	 * Constructor: initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	BME280(const char *path, unsigned int address = ADDRESS_HIGH);
+	/**
+	 * Destructor: closes the interface.
 	 */
 	~BME280();
+	//-----------------------------------------------------------------
+	/**
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address = ADDRESS_HIGH);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address = ADDRESS_HIGH);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
 	/**
 	 * Performs soft reset and initializes the sensor.
 	 */
@@ -248,13 +271,14 @@ private:
 	int compensateTemperature(const BME280RawData &raw) noexcept;
 	unsigned compensatePressure(const BME280RawData &raw) const noexcept;
 	unsigned compensateHumidity(const BME280RawData &raw) const noexcept;
+	void clear() noexcept;
 public:
 	/*! BME280 chip identifier */
 	static constexpr unsigned char CHIP_ID = (0x60);
-	/*! BME280 lower I2C address */
-	static constexpr unsigned char I2C_ADDR_PRIM = (0x76);
-	/*! BME280 higher I2C address */
-	static constexpr unsigned char I2C_ADDR_SEC = (0x77);
+	/*! BME280 lower address */
+	static constexpr unsigned char ADDRESS_LOW = (0x76);
+	/*! BME280 higher address */
+	static constexpr unsigned char ADDRESS_HIGH = (0x77);
 	/**
 	 * Sensor component selection mask
 	 */

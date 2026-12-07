@@ -407,18 +407,47 @@ void update_default_coefficients(float (&lsb_to_ut_degc)[4]) {
 
 namespace wanhive {
 
+BMM350::BMM350() noexcept {
+	clear();
+}
+
 BMM350::BMM350(unsigned int bus, unsigned int address) :
-		SMBus(bus, address) {
+		SMBus { bus, address } {
 	setup();
 }
 
 BMM350::BMM350(const char *path, unsigned int address) :
-		SMBus(path, address) {
+		SMBus { path, address } {
 	setup();
 }
 
 BMM350::~BMM350() {
 
+}
+
+void BMM350::open(unsigned int bus, unsigned int address) {
+	try {
+		SMBus::open(bus, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+void BMM350::open(const char *path, unsigned int address) {
+	try {
+		SMBus::open(path, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+bool BMM350::close() noexcept {
+	clear();
+	return SMBus::close();
 }
 
 void BMM350::setup() {
@@ -1079,6 +1108,10 @@ void BMM350::readOutRawData(float (&out_data)[4]) {
 	out_data[3] = (float) raw_data.temperature * lsb_to_ut_degc[3];
 
 	out_data[3] = (float) (out_data[3] - (1 * 25.49));
+}
+
+void BMM350::clear() noexcept {
+	dev = { };
 }
 
 } /* namespace wanhive */

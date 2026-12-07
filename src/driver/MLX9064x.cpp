@@ -30,24 +30,58 @@ extern "C" {
 #include <linux/i2c.h>
 }
 
+namespace {
+
+void ensure(unsigned long capabilities) {
+	if (!(capabilities & I2C_FUNC_I2C)) {
+		throw wanhive::Exception(wanhive::EX_RESOURCE);
+	}
+}
+
+}  // namespace
+
 namespace wanhive {
+
+MLX9064x::MLX9064x() noexcept {
+
+}
 
 MLX9064x::MLX9064x(unsigned int bus, unsigned int address) :
 		I2C { bus, address } {
-	if (!(capabilities() & I2C_FUNC_I2C)) {
-		throw Exception(EX_RESOURCE);
-	}
+	ensure(capabilities());
 }
 
 MLX9064x::MLX9064x(const char *path, unsigned int address) :
 		I2C { path, address } {
-	if (!(capabilities() & I2C_FUNC_I2C)) {
-		throw Exception(EX_RESOURCE);
-	}
+	ensure(capabilities());
 }
 
 MLX9064x::~MLX9064x() {
 
+}
+
+void MLX9064x::open(unsigned int bus, unsigned int address) {
+	try {
+		I2C::open(bus, address);
+		ensure(capabilities());
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+void MLX9064x::open(const char *path, unsigned int address) {
+	try {
+		I2C::open(path, address);
+		ensure(capabilities());
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+bool MLX9064x::close() noexcept {
+	return I2C::close();
 }
 
 uint16_t MLX9064x::readReg(uint16_t command) const {

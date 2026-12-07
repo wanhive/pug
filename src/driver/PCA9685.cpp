@@ -55,6 +55,10 @@ unsigned int baseRegister(unsigned int pin) {
 
 namespace wanhive {
 
+PCA9685::PCA9685() noexcept {
+
+}
+
 PCA9685::PCA9685(unsigned int bus, unsigned int address) :
 		SMBus(bus, address) {
 	setup();
@@ -67,6 +71,30 @@ PCA9685::PCA9685(const char *path, unsigned int address) :
 
 PCA9685::~PCA9685() noexcept {
 
+}
+
+void PCA9685::open(unsigned int bus, unsigned int address) {
+	try {
+		SMBus::open(bus, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+void PCA9685::open(const char *path, unsigned int address) {
+	try {
+		SMBus::open(path, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+bool PCA9685::close() noexcept {
+	return SMBus::close();
 }
 
 void PCA9685::restart() const {

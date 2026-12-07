@@ -491,6 +491,10 @@ wanhive::BME69XStandBy parseStandby(unsigned char c) {
 
 namespace wanhive {
 
+BME69x::BME69x() noexcept {
+	clear();
+}
+
 BME69x::BME69x(unsigned int bus, unsigned int address) :
 		SMBus { bus, address } {
 	setup();
@@ -503,6 +507,31 @@ BME69x::BME69x(const char *path, unsigned int address) :
 
 BME69x::~BME69x() {
 
+}
+
+void BME69x::open(unsigned int bus, unsigned int address) {
+	try {
+		SMBus::open(bus, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+void BME69x::open(const char *path, unsigned int address) {
+	try {
+		SMBus::open(path, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+bool BME69x::close() noexcept {
+	clear();
+	return SMBus::close();
 }
 
 void BME69x::setup() {
@@ -1208,6 +1237,11 @@ void BME69x::writeRegisters(const unsigned char *commands,
 	} else {
 		throw Exception(EX_NULL);
 	}
+}
+
+void BME69x::clear() noexcept {
+	dev = { };
+	calib = { };
 }
 
 } /* namespace wanhive */

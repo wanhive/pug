@@ -122,21 +122,44 @@ struct MLX90640Data {
 class MLX90640: protected MLX9064x {
 public:
 	/**
-	 * Constructor: initializes the sensor.
-	 * @param bus i2c adapter's identifier
-	 * @param address device identifier (typically 0x33)
+	 * Constructor: creates an uninitialized instance.
 	 */
-	MLX90640(unsigned int bus, unsigned int address = I2C_ADDR);
+	MLX90640() noexcept;
 	/**
 	 * Constructor: initializes the sensor.
-	 * @param path i2c adapter's pathname
-	 * @param address device identifier (typically 0x33)
+	 * @param bus adapter's identifier
+	 * @param address device identifier
 	 */
-	MLX90640(const char *path, unsigned int address = I2C_ADDR);
+	MLX90640(unsigned int bus, unsigned int address = ADDRESS);
 	/**
-	 * Destructor: closes the i2c bus.
+	 * Constructor: initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	MLX90640(const char *path, unsigned int address = ADDRESS);
+	/**
+	 * Destructor: closes the interface.
 	 */
 	~MLX90640();
+	//-----------------------------------------------------------------
+	/**
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address = ADDRESS);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address = ADDRESS);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
 	/**
 	 * Initializes the sensor and performs soft-reset.
 	 */
@@ -259,9 +282,10 @@ private:
 	bool validateAuxData(const uint16_t *auxData) const noexcept;
 	void badPixelsCorrection(const uint16_t *pixels, MLX90640Pattern pattern,
 			MLX90640Data &target) const noexcept;
+	void clear() noexcept;
 public:
-	/*! Default I2C address */
-	static constexpr unsigned char I2C_ADDR = 0x33;
+	/*! Default device address */
+	static constexpr unsigned char ADDRESS = 0x33;
 	/*! 32x24 resolution */
 	static constexpr unsigned int PIXELS = 768;
 	/*! Image rows count for 32x24 resolution */

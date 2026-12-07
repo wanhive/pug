@@ -39,13 +39,13 @@ public:
 	 * @param bus i2c adapter's identifier
 	 * @param address device identifier
 	 */
-	Gimbal(unsigned int bus, unsigned int address = I2C_ADDR);
+	Gimbal(unsigned int bus, unsigned int address = ADDRESS);
 	/**
 	 * Constructor: initializes the controller.
 	 * @param path i2c adapter's pathname
 	 * @param address device identifier
 	 */
-	Gimbal(const char *path, unsigned int address = I2C_ADDR);
+	Gimbal(const char *path, unsigned int address = ADDRESS);
 	/**
 	 * Destructor: closes the i2c bus.
 	 */

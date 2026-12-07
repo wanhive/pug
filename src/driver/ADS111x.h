@@ -49,21 +49,43 @@ struct ADS111xConfig {
 class ADS111x: protected SMBus {
 public:
 	/**
+	 * Constructor: creates an uninitialized instance.
+	 */
+	ADS111x() noexcept;
+	/**
 	 * Constructor: initializes the sensor.
 	 * @param bus i2c adapter's identifier
-	 * @param address device identifier (typically 0x48)
+	 * @param address device identifier
 	 */
-	ADS111x(unsigned int bus, unsigned int address = I2C_ADDR);
+	ADS111x(unsigned int bus, unsigned int address = ADDRESS);
 	/**
 	 * Constructor: initializes the sensor.
 	 * @param path i2c adapter's pathname
-	 * @param address device identifier (typically 0x48)
+	 * @param address device identifier
 	 */
-	ADS111x(const char *path, unsigned int address = I2C_ADDR);
+	ADS111x(const char *path, unsigned int address = ADDRESS);
 	/**
-	 * Destructor: closes the i2c bus.
+	 * Destructor: closes the interface.
 	 */
 	~ADS111x();
+	//-----------------------------------------------------------------
+	/**
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address = ADDRESS);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address = ADDRESS);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
 	//-----------------------------------------------------------------
 	/**
 	 * Reads from the conversion register.
@@ -104,9 +126,9 @@ public:
 	/**
 	 * Decodes the configuration data.
 	 * @param value 16-bit encoded value
-	 * @param config stores the decoded configuration data
+	 * @return decoded configuration data
 	 */
-	static void decode(unsigned short value, ADS111xConfig &config) noexcept;
+	static ADS111xConfig decode(unsigned short value) noexcept;
 	/**
 	 * Encodes the configuration data.
 	 * @param config configuration data
@@ -114,12 +136,16 @@ public:
 	 */
 	static unsigned short encode(const ADS111xConfig &config) noexcept;
 public:
-	/*! Default I2C address */
-	static constexpr unsigned char I2C_ADDR = 0x48;
+	/*! Default device address */
+	static constexpr unsigned char ADDRESS = 0x48;
 	/*! Default configuration */
 	static constexpr unsigned short DEFAULT_CFG = 0x8583;
 	/*! Commonly used continuous-conversion mode configuration */
 	static constexpr unsigned short WINDOW_CFG = 0x429A;
+	/*! Default low threshold value */
+	static constexpr unsigned short DEFAULT_LOW_THRESHOLD = 0x8000;
+	/*! Default high threshold value */
+	static constexpr unsigned short DEFAULT_HIGH_THRESHOLD = 0x7FFF;
 };
 
 } /* namespace wanhive */

@@ -196,6 +196,10 @@ wanhive::BME280StandBy parseStandby(unsigned char c) {
 
 namespace wanhive {
 
+BME280::BME280() noexcept {
+	clear();
+}
+
 BME280::BME280(unsigned int bus, unsigned int address) :
 		SMBus(bus, address) {
 	setup();
@@ -208,6 +212,31 @@ BME280::BME280(const char *path, unsigned int address) :
 
 BME280::~BME280() {
 
+}
+
+void BME280::open(unsigned int bus, unsigned int address) {
+	try {
+		SMBus::open(bus, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+void BME280::open(const char *path, unsigned int address) {
+	try {
+		SMBus::open(path, address);
+		setup();
+	} catch (...) {
+		close();
+		throw;
+	}
+}
+
+bool BME280::close() noexcept {
+	clear();
+	return SMBus::close();
 }
 
 void BME280::setup() {
@@ -667,6 +696,11 @@ unsigned BME280::compensateHumidity(const BME280RawData &raw) const noexcept {
 	}
 
 	return humidity;
+}
+
+void BME280::clear() noexcept {
+	dev = { };
+	calib = { };
 }
 
 } /* namespace wanhive */

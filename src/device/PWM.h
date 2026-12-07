@@ -38,16 +38,16 @@ public:
 	 * @param bus i2c adapter's identifier
 	 * @param address  device identifier
 	 */
-	PWM(unsigned int frequency, unsigned int bus, unsigned int address =
-			I2C_ADDR);
+	PWM(unsigned int frequency, unsigned int bus,
+			unsigned int address = ADDRESS);
 	/**
 	 * Constructor: initializes the controller and sets it's frequency.
 	 * @param frequency output modulation frequency (Hz)
 	 * @param path i2c adapter's pathname
 	 * @param address  device identifier
 	 */
-	PWM(unsigned int frequency, const char *path, unsigned int address =
-			I2C_ADDR);
+	PWM(unsigned int frequency, const char *path,
+			unsigned int address = ADDRESS);
 	/**
 	 * Destructor: closes the i2c bus.
 	 */

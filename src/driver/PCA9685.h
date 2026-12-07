@@ -34,23 +34,42 @@ namespace wanhive {
  */
 class PCA9685: protected SMBus {
 public:
+	PCA9685() noexcept;
 	/**
 	 * Constructor: initializes the device.
-	 * @param bus i2c adapter's identifier
-	 * @param address device identifier (typically 0x40)
+	 * @param bus adapter's identifier
+	 * @param address device identifier
 	 */
-	PCA9685(unsigned int bus, unsigned int address = I2C_ADDR);
+	PCA9685(unsigned int bus, unsigned int address = ADDRESS);
 	/**
 	 * Constructor: initializes the device.
-	 * @param path i2c adapter's pathname
-	 * @param address device identifier (typically 0x40)
+	 * @param path adapter's pathname
+	 * @param address device identifier
 	 */
-	PCA9685(const char *path, unsigned int address = I2C_ADDR);
+	PCA9685(const char *path, unsigned int address = ADDRESS);
 	/**
 	 * Destructor: closes the i2c bus.
 	 */
 	~PCA9685() noexcept;
-
+	//-----------------------------------------------------------------
+	/**
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address = ADDRESS);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address = ADDRESS);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
 	/**
 	 * Restarts the device.
 	 */
@@ -139,8 +158,8 @@ public:
 private:
 	void setup() const;
 public:
-	/*! Default I2C address */
-	static constexpr unsigned char I2C_ADDR = 0x40;
+	/*! Default device address */
+	static constexpr unsigned char ADDRESS = 0x40;
 	/*! The maximum PWM value (exclusive) */
 	static constexpr unsigned int PWM_MAX = 4096;
 	/*! All pins selector */

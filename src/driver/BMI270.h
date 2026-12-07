@@ -241,21 +241,44 @@ struct BMI270Data {
 class BMI270: protected SMBus {
 public:
 	/**
-	 * Constructor: initializes the sensor.
-	 * @param bus i2c adapter's identifier
-	 * @param address device identifier (typically 0x68)
+	 * Constructor: creates an uninitialized instance.
 	 */
-	BMI270(unsigned int bus, unsigned int address = I2C_ADDR_LOW);
+	BMI270() noexcept;
 	/**
 	 * Constructor: initializes the sensor.
-	 * @param path i2c adapter's pathname
-	 * @param address device identifier (typically 0x68)
+	 * @param bus adapter's identifier
+	 * @param address device identifier
 	 */
-	BMI270(const char *path, unsigned int address = I2C_ADDR_LOW);
+	BMI270(unsigned int bus, unsigned int address = ADDRESS_LOW);
 	/**
-	 * Destructor: closes the i2c bus.
+	 * Constructor: initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	BMI270(const char *path, unsigned int address = ADDRESS_LOW);
+	/**
+	 * Destructor: closes the interface.
 	 */
 	~BMI270();
+	//-----------------------------------------------------------------
+	/**
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address = ADDRESS_LOW);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address = ADDRESS_LOW);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
 	/**
 	 * Initializes the sensor.
 	 */
@@ -451,11 +474,12 @@ private:
 	void setFeature(unsigned char command, unsigned char feature,
 			bool enable) const;
 	bool isFeature(unsigned char command, unsigned char feature) const;
+	void clear() noexcept;
 public:
-	/*! Low I2C address (default) */
-	static constexpr unsigned char I2C_ADDR_LOW = (0x68);
-	/*! High I2C address */
-	static constexpr unsigned char I2C_ADDR_HIGH = (0x69);
+	/*! Low device address (default) */
+	static constexpr unsigned char ADDRESS_LOW = (0x68);
+	/*! High device address */
+	static constexpr unsigned char ADDRESS_HIGH = (0x69);
 	/*! BMI270 chip identifier */
 	static constexpr unsigned char CHIP_ID = 0x24;
 private:

@@ -35,29 +35,52 @@ namespace wanhive {
 class MLX9064x: protected I2C {
 public:
 	/**
-	 * Constructor: opens the I2C bus.
-	 * @param bus i2c adapter's pathname
+	 * Constructor: creates an uninitialized instance.
+	 */
+	MLX9064x() noexcept;
+	/**
+	 * Constructor: initializes the sensor.
+	 * @param bus adapter's pathname
 	 * @param address device identifier
 	 */
 	MLX9064x(unsigned int bus, unsigned int address);
 	/**
-	 * Constructor: opens the I2C bus.
-	 * @param path i2c adapter's pathname
+	 * Constructor: initializes the sensor.
+	 * @param path adapter's pathname
 	 * @param address device identifier
 	 */
 	MLX9064x(const char *path, unsigned int address);
 	/**
-	 * Destructor: closes the i2c bus.
+	 * Destructor: closes the interface.
 	 */
 	~MLX9064x();
+	//-----------------------------------------------------------------
 	/**
-	 * Reads a word from a given register.
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
+	/**
+	 * Reads a word from a register.
 	 * @param command register's identifier
 	 * @return register's value
 	 */
 	uint16_t readReg(uint16_t command) const;
 	/**
-	 * Reads a given number of words from a register.
+	 * Reads words from a register.
 	 * @param command register's identifier
 	 * @param count number of words to read
 	 * @param data words read from the register

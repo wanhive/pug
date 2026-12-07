@@ -224,22 +224,44 @@ struct BMM350PmuCmdStatus0 {
 class BMM350: protected SMBus {
 public:
 	/**
-	 * Constructor: initializes the sensor
-	 * @param bus i2c adapter's identifier
-	 * @param address device identifier (typically 0x14)
+	 * Constructor: creates an uninitialized instance.
 	 */
-	BMM350(unsigned int bus, unsigned int address = I2C_ADDR_LOW);
+	BMM350() noexcept;
 	/**
 	 * Constructor: initializes the sensor
-	 * @param path i2c adapter's pathname
-	 * @param address device identifier (typically 0x14)
+	 * @param bus adapter's identifier
+	 * @param address device identifier
 	 */
-	BMM350(const char *path, unsigned int address = I2C_ADDR_LOW);
+	BMM350(unsigned int bus, unsigned int address = ADDRESS_LOW);
 	/**
-	 * Destructor
+	 * Constructor: initializes the sensor
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	BMM350(const char *path, unsigned int address = ADDRESS_LOW);
+	/**
+	 * Destructor: closes the interface.
 	 */
 	~BMM350();
-
+	//-----------------------------------------------------------------
+	/**
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address = ADDRESS_LOW);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address = ADDRESS_LOW);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
 	/**
 	 * Performs soft-reset and initializes the sensor.
 	 */
@@ -351,11 +373,12 @@ private:
 	void updateOffsetAndSensitivity();
 	void setPowerModeInternal(BMM350PowerMode mpde);
 	void readOutRawData(float (&out_data)[4]);
+	void clear() noexcept;
 public:
-	/*! Low I2C address (default) */
-	static constexpr unsigned char I2C_ADDR_LOW = (0x14);
-	/*! High I2C address */
-	static constexpr unsigned char I2C_ADDR_HIGH = (0x15);
+	/*! Low device address (default) */
+	static constexpr unsigned char ADDRESS_LOW = (0x14);
+	/*! High device address */
+	static constexpr unsigned char ADDRESS_HIGH = (0x15);
 	/*! Chip id of BMM350 */
 	static constexpr unsigned char CHIP_ID = 0x33;
 	/*! Minimum pad drive strength */

@@ -195,21 +195,44 @@ struct BME69xData {
 class BME69x: protected SMBus {
 public:
 	/**
-	 * Constructor: initializes the sensor.
-	 * @param bus i2c adapter's identifier
-	 * @param address device identifier (typically 0x77)
+	 * Constructor: creates an uninitialized instance.
 	 */
-	BME69x(unsigned int bus, unsigned int address = I2C_ADDR_HIGH);
+	BME69x() noexcept;
 	/**
 	 * Constructor: initializes the sensor.
-	 * @param path i2c adapter's pathname
-	 * @param address device identifier (typically 0x77)
+	 * @param bus adapter's identifier
+	 * @param address device identifier
 	 */
-	BME69x(const char *path, unsigned int address = I2C_ADDR_HIGH);
+	BME69x(unsigned int bus, unsigned int address = ADDRESS_HIGH);
 	/**
-	 * Destructor:  closes the i2c bus.
+	 * Constructor: initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	BME69x(const char *path, unsigned int address = ADDRESS_HIGH);
+	/**
+	 * Destructor: closes the interface.
 	 */
 	~BME69x();
+	//-----------------------------------------------------------------
+	/**
+	 * Initializes the sensor.
+	 * @param bus adapter's identifier
+	 * @param address device identifier
+	 */
+	void open(unsigned int bus, unsigned int address = ADDRESS_HIGH);
+	/**
+	 * Initializes the sensor.
+	 * @param path adapter's pathname
+	 * @param address device identifier
+	 */
+	void open(const char *path, unsigned int address = ADDRESS_HIGH);
+	/**
+	 * Closes the interface.
+	 * @return true on success, false on system error
+	 */
+	bool close() noexcept;
+	//-----------------------------------------------------------------
 	/**
 	 * Performs a soft-reset and initializes the sensor.
 	 */
@@ -301,13 +324,14 @@ private:
 			unsigned short duration) const noexcept;
 	void writeRegisters(const unsigned char *commands,
 			const unsigned char *values, unsigned int length) const;
+	void clear() noexcept;
 public:
 	/*! BME69X unique chip identifier */
 	static constexpr unsigned char CHIP_ID = (0x61);
-	/*! BME69X lower I2C address */
-	static constexpr unsigned char I2C_ADDR_LOW = (0x76);
-	/*! BME69X higher I2C address */
-	static constexpr unsigned char I2C_ADDR_HIGH = (0x77);
+	/*! BME69X lower address */
+	static constexpr unsigned char ADDRESS_LOW = (0x76);
+	/*! BME69X higher address */
+	static constexpr unsigned char ADDRESS_HIGH = (0x77);
 	/*! Hardware heater slots */
 	static constexpr unsigned int PROFILES = BME69xHeaterConfig::PROFILES;
 private:

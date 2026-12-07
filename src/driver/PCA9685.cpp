@@ -21,12 +21,13 @@
  */
 
 #include "PCA9685.h"
+#include <wanhive/base/common/Exception.h>
 #include <wanhive/base/ds/Twiddler.h>
 #include <wanhive/base/Timer.h>
 
 namespace {
 
-constexpr unsigned char MODE1_REG = 0x0;
+constexpr unsigned char MODE1_REG = 0x00;
 constexpr unsigned char MODE2_REG = 0x01;
 constexpr unsigned char PRESCALE_REG = 0xFE;
 
@@ -37,18 +38,25 @@ constexpr unsigned char FULL_MASK = 0x10;
 constexpr unsigned char INVRT_MASK = 0x10;
 constexpr unsigned char TOTEMPOLE_MASK = 0x04;
 
-/**
+/*
  * Locates the correct LEDX_ON_L register for the pin number starting at 0.
  */
-unsigned int baseRegister(unsigned int pin) {
-	constexpr unsigned int PIN_COUNT = 16; //Total number of pins
-	constexpr unsigned int LED0_ON_L = 0x6; //First LED
-	constexpr unsigned int ALL_LED_ON_L = 0xFA; //All LED
-	if (pin < PIN_COUNT) {
-		return LED0_ON_L + (pin * 4);
+unsigned char baseRegister(unsigned int pin) noexcept {
+	constexpr unsigned char LED0_ON_L = 0x06; //First LED
+	constexpr unsigned char ALL_LED_ON_L = 0xFA; //All LED
+	if (pin < wanhive::PCA9685::ALL_PIN) {
+		return static_cast<unsigned char>(LED0_ON_L + (pin * 4));
 	} else {
 		return ALL_LED_ON_L;
 	}
+}
+
+/*
+ * Calculates achieved frequency
+ */
+unsigned int calculateFrequency(unsigned char prescale) noexcept {
+	return static_cast<unsigned int>((static_cast<double>(wanhive::PCA9685::OSC_CLOCK)
+			/ (wanhive::PCA9685::PWM_MAX * (prescale + 1))) + 0.5);
 }
 
 }  // namespace
@@ -60,12 +68,12 @@ PCA9685::PCA9685() noexcept {
 }
 
 PCA9685::PCA9685(unsigned int bus, unsigned int address) :
-		SMBus(bus, address) {
+		SMBus { bus, address } {
 	setup();
 }
 
 PCA9685::PCA9685(const char *path, unsigned int address) :
-		SMBus(path, address) {
+		SMBus { path, address } {
 	setup();
 }
 
@@ -99,13 +107,9 @@ bool PCA9685::close() noexcept {
 
 void PCA9685::restart() const {
 	auto state = SMBus::readByte(MODE1_REG);
-	if (state & RESTART_MASK) {
-		state &= ~RESTART_MASK;
-		state &= ~SLEEP_MASK;
-		SMBus::write(MODE1_REG, state);
-		Timer::sleep(1);
-	}
-
+	state &= ~(SLEEP_MASK | RESTART_MASK);
+	SMBus::write(MODE1_REG, state);
+	Timer::sleep(1);
 	state |= RESTART_MASK;
 	SMBus::write(MODE1_REG, state);
 }
@@ -113,12 +117,13 @@ void PCA9685::restart() const {
 void PCA9685::sleep() const {
 	auto state = SMBus::readByte(MODE1_REG);
 	state |= SLEEP_MASK;
+	state &= ~RESTART_MASK;
 	SMBus::write(MODE1_REG, state);
 }
 
 void PCA9685::wakeUp() const {
 	auto state = SMBus::readByte(MODE1_REG);
-	state &= ~SLEEP_MASK;
+	state &= ~(SLEEP_MASK | RESTART_MASK);
 	SMBus::write(MODE1_REG, state);
 	Timer::sleep(1);
 }
@@ -148,8 +153,7 @@ void PCA9685::setOutputMode(bool invert, bool openDrain) const {
 }
 
 unsigned int PCA9685::getFrequency() const {
-	unsigned int prescale = SMBus::readByte(PRESCALE_REG);
-	return (((double) OSC_CLOCK / (PWM_MAX * (prescale + 1))) + 0.5);
+	return calculateFrequency(SMBus::readByte(PRESCALE_REG));
 }
 
 unsigned int PCA9685::setFrequency(unsigned int frequency) const {
@@ -168,7 +172,7 @@ unsigned int PCA9685::setFrequency(unsigned int frequency) const {
 		//OK
 	}
 
-	auto prescale = (unsigned char) ((((double) OSC_CLOCK
+	auto prescale = static_cast<unsigned char>(((static_cast<double>(OSC_CLOCK)
 			/ (frequency * PWM_MAX)) + 0.5) - 1);
 
 	if (prescale < PRESCALE_MIN) { //Just in case
@@ -188,11 +192,11 @@ unsigned int PCA9685::setFrequency(unsigned int frequency) const {
 	SMBus::write(MODE1_REG, state);
 	//Allow the oscillator to stabilize
 	Timer::sleep(1);
-	//Restart PWM
+	//Restart PWM and ensure Auto-Increment stays enabled
 	state |= (RESTART_MASK | AI_MASK);
 	SMBus::write(MODE1_REG, state);
 
-	return frequency;
+	return calculateFrequency(prescale);
 }
 
 void PCA9685::pwmWrite(unsigned int pin, unsigned int value) const {
@@ -215,25 +219,29 @@ void PCA9685::digitalWrite(unsigned int pin, bool value) const {
 
 void PCA9685::write(unsigned int pin, unsigned short on,
 		unsigned short off) const {
-	//Use only the lowest 12 bits, clear the full-on and full-off bits.
+	//Use only the lowest 12 bits, clear the full-on and full-off bits
 	on &= 0x0FFF;
 	off &= 0x0FFF;
 
-	//Write to on and off registers
-	auto reg = baseRegister(pin);
-	SMBus::write(reg, on);      //LEDX_ON
-	SMBus::write(reg + 2, off); //LEDX_OFF
+	//Atomically write LEDX_ON_L, LEDX_ON_H, LEDX_OFF_L, LEDX_OFF_H
+	const unsigned char data[4] = { static_cast<unsigned char>(on & 0xFF),
+			static_cast<unsigned char>((on >> 8) & 0xFF),
+			static_cast<unsigned char>(off & 0xFF),
+			static_cast<unsigned char>((off >> 8) & 0xFF) };
+	SMBus::write(baseRegister(pin), sizeof(data), data);
 }
 
 void PCA9685::read(unsigned int pin, unsigned short &on,
 		unsigned short &off) const {
-	auto reg = baseRegister(pin);
-	SMBus::read(reg, on);
-	SMBus::read(reg + 2, off);
+	//Reading ALL_LED registers always returns 0x00
+	unsigned char data[4] { };
+	SMBus::read(baseRegister(pin), sizeof(data), data);
+	on = static_cast<unsigned short>(data[0] | (data[1] << 8));
+	off = static_cast<unsigned short>(data[2] | (data[3] << 8));
 }
 
 void PCA9685::fullOn(unsigned int pin, bool flag) const {
-	auto reg = baseRegister(pin) + 1; //LEDX_ON_H
+	auto reg = static_cast<unsigned char>(baseRegister(pin) + 1); //LEDX_ON_H
 	auto state = SMBus::readByte(reg);
 	state = Twiddler::mask(state, FULL_MASK, flag);
 	SMBus::write(reg, state);
@@ -245,7 +253,7 @@ void PCA9685::fullOn(unsigned int pin, bool flag) const {
 }
 
 void PCA9685::fullOff(unsigned int pin, bool flag) const {
-	auto reg = baseRegister(pin) + 3; //LEDX_OFF_H
+	auto reg = static_cast<unsigned char>(baseRegister(pin) + 3); //LEDX_OFF_H
 	auto state = SMBus::readByte(reg);
 	state = Twiddler::mask(state, FULL_MASK, flag);
 	SMBus::write(reg, state);
@@ -253,12 +261,16 @@ void PCA9685::fullOff(unsigned int pin, bool flag) const {
 
 void PCA9685::pulse(unsigned int pin, unsigned int delay,
 		unsigned int duty) const {
-	if (delay > 100) {
-		delay = 100;
+	if (duty == 0) {
+		fullOff(pin, true);
+		return;
+	} else if (duty >= 100) {
+		fullOn(pin, true);
+		return;
 	}
 
-	if (duty > 100) {
-		duty = 100;
+	if (delay > 100) {
+		delay = 100;
 	}
 
 	unsigned short on = ((PWM_MAX * (delay / 100.0f)) + 0.5f);

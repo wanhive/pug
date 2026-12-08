@@ -82,7 +82,7 @@ unsigned int UltraSonic::average(unsigned int threshold) const noexcept {
 }
 
 void UltraSonic::reset() noexcept {
-	memset(&ctx, 0, sizeof(ctx));
+	ctx = { };
 	accumulator.clear();
 }
 

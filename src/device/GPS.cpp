@@ -22,7 +22,6 @@
 
 #include "GPS.h"
 #include <cmath>
-#include <cstring>
 
 #if GPSD_API_MAJOR_VERSION < 10
 #error "Incompatible GPSD API version."
@@ -69,7 +68,7 @@ void GPS::reset() noexcept {
 }
 
 void GPS::getData(GeoLocation &location) const noexcept {
-	memset(&location, 0, sizeof(location));
+	location = { };
 	const auto &fix = data.fix;
 	location.timestamp = fix.time.tv_sec + (fix.time.tv_nsec / 1000000000.0);
 	if (std::isfinite(fix.latitude)) {

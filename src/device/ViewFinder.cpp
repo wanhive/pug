@@ -43,7 +43,7 @@ ViewFinder::~ViewFinder() {
 
 bool ViewFinder::capture(RawImage &image) {
 	try {
-		libcamera::Request *request = nullptr;
+		libcamera::Request *request { };
 		if (queue.get(request)) {
 			auto status = capture(request, image);
 			reuse(request);
@@ -58,7 +58,7 @@ bool ViewFinder::capture(RawImage &image) {
 
 bool ViewFinder::capture(Image &image) {
 	try {
-		libcamera::Request *request = nullptr;
+		libcamera::Request *request { };
 		if (queue.get(request)) {
 			auto status = capture(request, image);
 			reuse(request);
@@ -73,7 +73,7 @@ bool ViewFinder::capture(Image &image) {
 
 bool ViewFinder::capture(Image &image, unsigned int quality) {
 	try {
-		libcamera::Request *request = nullptr;
+		libcamera::Request *request { };
 		if (queue.get(request)) {
 			auto status = capture(request, image, quality);
 			reuse(request);
@@ -190,7 +190,7 @@ void ViewFinder::configure(unsigned int height, unsigned int width) {
 	constexpr libcamera::PixelFormat preferred[] = { libcamera::formats::YUV420,
 			libcamera::formats::YUYV, libcamera::formats::MJPEG };
 
-	bool configured { false };
+	auto configured { false };
 	for (const auto &fmt : preferred) {
 		config = camera->generateConfiguration( {
 				libcamera::StreamRole::Viewfinder });
@@ -250,8 +250,8 @@ void ViewFinder::allocate() {
 			//-----------------------------------------------------------------
 			/* Verify contiguous single-fd layout and memory map */
 			const auto &firstPlane = buffer->planes()[0];
-			const int fd = firstPlane.fd.get();
-			unsigned long bytes = 0;
+			const auto fd = firstPlane.fd.get();
+			unsigned long bytes { };
 
 			for (const auto &plane : buffer->planes()) {
 				if (plane.fd.get() != fd
@@ -261,9 +261,8 @@ void ViewFinder::allocate() {
 				bytes += plane.length;
 			}
 
-			auto *reqPtr = request.get();
 			requests.push_back(std::move(request));
-			allocate(reqPtr, fd, firstPlane.offset, bytes);
+			allocate(request.get(), fd, firstPlane.offset, bytes);
 		}
 	}
 	//-----------------------------------------------------------------

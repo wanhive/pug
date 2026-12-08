@@ -25,6 +25,7 @@
 #include "Jpeg.h"
 #include <libcamera/libcamera.h>
 #include <wanhive/base/ds/CircularBuffer.h>
+#include <sys/types.h>
 #include <map>
 #include <memory>
 #include <vector>
@@ -35,7 +36,7 @@ namespace wanhive {
  * A bare-minimum USB/MIPI camera driver.
  * @ref https://libcamera.org/guides/application-developer.html
  */
-class ViewFinder {
+class ViewFinder final: private NonCopyable {
 public:
 	/**
 	 * Constructor: configures a camera.
@@ -82,7 +83,8 @@ private:
 	void process(libcamera::Request *request);
 	void reuse(libcamera::Request *request);
 	void clear() noexcept;
-	void allocate(libcamera::Request *request, int fd, unsigned long bytes);
+	void allocate(libcamera::Request *request, int fd, off_t offset,
+			unsigned long bytes);
 	void provision(unsigned long capacity);
 private:
 	std::unique_ptr<libcamera::CameraManager> cm;
@@ -94,6 +96,8 @@ private:
 	CircularBuffer<libcamera::Request*, true> queue;
 	RawImage captured;
 	Jpeg jpeg;
+	bool acquired { false };
+	bool started { false };
 };
 
 } /* namespace wanhive */

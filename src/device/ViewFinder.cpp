@@ -51,7 +51,6 @@ bool ViewFinder::capture(RawImage &image) {
 		} else {
 			return false;
 		}
-
 	} catch (...) {
 		throw Exception(EX_OPERATION);
 	}
@@ -89,13 +88,9 @@ bool ViewFinder::capture(Image &image, unsigned int quality) {
 
 bool ViewFinder::capture(libcamera::Request *request, RawImage &image) noexcept {
 	try {
-		/* Copy the mapped data */
-		const auto &data = mapped[request];
-		provision(data.second);
-		memcpy(captured.raw.data, data.first, data.second);
-		/* Configure the output */
+		const auto &data = mapped.at(request);
+		/* Configure metadata first to determine actual payload bytesused */
 		captured.raw.size = 0;
-		//-----------------------------------------------------------------
 		auto &buffers = request->buffers();
 		for (auto &buffer : buffers) {
 			auto &cfg = buffer.first->configuration();
@@ -108,7 +103,15 @@ bool ViewFinder::capture(libcamera::Request *request, RawImage &image) noexcept 
 				captured.raw.size += plane.bytesused;
 			}
 		}
-		//-----------------------------------------------------------------
+
+		if (captured.raw.size == 0 || captured.raw.size > data.second) {
+			captured.raw.size = data.second;
+		}
+
+		/* Copy the mapped data */
+		provision(captured.raw.size);
+		::memcpy(captured.raw.data, data.first, captured.raw.size);
+
 		image = captured;
 		return true;
 	} catch (...) {
@@ -118,8 +121,8 @@ bool ViewFinder::capture(libcamera::Request *request, RawImage &image) noexcept 
 
 bool ViewFinder::capture(libcamera::Request *request, Image &image) noexcept {
 	try {
-		RawImage cap;
-		const auto &raw = mapped[request];
+		RawImage cap { };
+		const auto &raw = mapped.at(request);
 		cap.raw.data = static_cast<unsigned char*>(raw.first);
 		cap.meta.bytes = raw.second;
 		cap.raw.size = 0;
@@ -152,7 +155,7 @@ bool ViewFinder::capture(libcamera::Request *request, Image &image,
 
 void ViewFinder::setup(unsigned int height, unsigned int width) {
 	try {
-		memset(&captured, 0, sizeof(captured));
+		captured = { };
 		acquire();
 		configure(height, width);
 		allocate();
@@ -167,31 +170,56 @@ void ViewFinder::setup(unsigned int height, unsigned int width) {
 
 void ViewFinder::acquire() {
 	cm = std::make_unique<libcamera::CameraManager>();
-	cm->start();
+	if (cm->start() < 0) {
+		throw Exception(EX_OPERATION);
+	}
+
 	auto cameras = cm->cameras();
 	if (cameras.empty()) {
 		throw Exception(EX_RESOURCE);
 	}
 
 	camera = cm->get(cameras[0]->id());
-	camera->acquire();
+	if (!camera || camera->acquire() < 0) {
+		throw Exception(EX_RESOURCE);
+	}
+	acquired = true;
 }
 
 void ViewFinder::configure(unsigned int height, unsigned int width) {
-	config = camera->generateConfiguration(
-			{ libcamera::StreamRole::Viewfinder });
-	auto &scfg = config->at(0);
-	if (height && width) {
-		scfg.size.height = height;
-		scfg.size.width = width;
+	constexpr libcamera::PixelFormat preferred[] = { libcamera::formats::YUV420,
+			libcamera::formats::YUYV, libcamera::formats::MJPEG };
+
+	bool configured { false };
+	for (const auto &fmt : preferred) {
+		config = camera->generateConfiguration( {
+				libcamera::StreamRole::Viewfinder });
+		if (!config || config->empty()) {
+			throw Exception(EX_RESOURCE);
+		}
+
+		auto &scfg = config->at(0);
+		if (height && width) {
+			scfg.size.height = height;
+			scfg.size.width = width;
+		}
+		scfg.pixelFormat = fmt;
+		scfg.bufferCount = 2;
+		scfg.stride = 0;
+
+		if (config->validate() != libcamera::CameraConfiguration::Invalid
+				&& scfg.pixelFormat == fmt) {
+			configured = true;
+			break;
+		}
 	}
-	scfg.pixelFormat = libcamera::formats::YUV420;
-	scfg.bufferCount = 1;
-	scfg.stride = 0;
-	if (config->validate() != libcamera::CameraConfiguration::Invalid) {
-		camera->configure(config.get());
-	} else {
-		throw Exception(EX_ARGUMENT);
+
+	if (!configured) {
+		throw Exception(EX_OPERATION);
+	}
+
+	if (camera->configure(config.get()) < 0) {
+		throw Exception(EX_OPERATION);
 	}
 }
 
@@ -207,6 +235,10 @@ void ViewFinder::allocate() {
 		//-----------------------------------------------------------------
 		/* Queue up the requests */
 		for (auto &buffer : buffers) {
+			if (buffer->planes().empty()) {
+				throw Exception(EX_OPERATION);
+			}
+
 			auto request = camera->createRequest();
 			if (!request) {
 				throw Exception(EX_MEMORY);
@@ -216,25 +248,37 @@ void ViewFinder::allocate() {
 				throw Exception(EX_OPERATION);
 			}
 			//-----------------------------------------------------------------
-			/* Allocate image data memory and create a memory map */
+			/* Verify contiguous single-fd layout and memory map */
+			const auto &firstPlane = buffer->planes()[0];
+			const int fd = firstPlane.fd.get();
 			unsigned long bytes = 0;
-			auto &firstPlane = buffer->planes()[0];
+
 			for (const auto &plane : buffer->planes()) {
+				if (plane.fd.get() != fd
+						|| plane.offset != (firstPlane.offset + bytes)) {
+					throw Exception(EX_OPERATION);
+				}
 				bytes += plane.length;
 			}
 
-			allocate(request.get(), firstPlane.fd.get(), bytes);
-			//-----------------------------------------------------------------
-			/* Put into the records */
+			auto *reqPtr = request.get();
 			requests.push_back(std::move(request));
+			allocate(reqPtr, fd, firstPlane.offset, bytes);
 		}
 	}
 	//-----------------------------------------------------------------
 	queue.initialize(requests.size() + 1);
 	camera->requestCompleted.connect(this, &ViewFinder::process);
-	camera->start();
+	if (camera->start() < 0) {
+		camera->requestCompleted.disconnect(this, &ViewFinder::process);
+		throw Exception(EX_OPERATION);
+	}
+	started = true;
+
 	for (auto &request : requests) {
-		camera->queueRequest(request.get());
+		if (camera->queueRequest(request.get()) < 0) {
+			throw Exception(EX_OPERATION);
+		}
 	}
 }
 
@@ -248,53 +292,60 @@ void ViewFinder::process(libcamera::Request *request) {
 
 void ViewFinder::reuse(libcamera::Request *request) {
 	request->reuse(libcamera::Request::ReuseBuffers);
-	camera->queueRequest(request);
+	if (camera->queueRequest(request) < 0) {
+		throw Exception(EX_OPERATION);
+	}
 }
 
 void ViewFinder::clear() noexcept {
-	if (camera.get()) {
-		camera->stop();
-		camera->requestCompleted.disconnect(this, &ViewFinder::process);
+	if (camera) {
+		if (started) {
+			camera->stop();
+			camera->requestCompleted.disconnect(this, &ViewFinder::process);
+			started = false;
+		}
 		queue.clear();
 		for (auto &itr : mapped) {
-			munmap(itr.second.first, itr.second.second);
+			::munmap(itr.second.first, itr.second.second);
 		}
 
 		mapped.clear();
 		requests.clear();
-		if (allocator.get() && config.get()) {
-			allocator->free(config->at(0).stream());
+		if (allocator && config) {
+			for (auto &scfg : *config) {
+				allocator->free(scfg.stream());
+			}
 		}
 
 		allocator.reset();
 		config.reset();
-		camera->release();
+		if (acquired) {
+			camera->release();
+			acquired = false;
+		}
 		camera.reset();
 	}
 
-	if (cm.get()) {
+	if (cm) {
 		cm->stop();
 		cm.reset();
 	}
 
 	Memory<unsigned char>::free(captured.raw.data);
-	memset(&captured, 0, sizeof(captured));
+	captured = { };
 }
 
-void ViewFinder::allocate(libcamera::Request *request, int fd,
+void ViewFinder::allocate(libcamera::Request *request, int fd, off_t offset,
 		unsigned long bytes) {
-	void *buf { };
+	void *buf = ::mmap(nullptr, bytes, PROT_READ, MAP_SHARED, fd, offset);
+	if (buf == MAP_FAILED) {
+		throw SystemException();
+	}
+
 	try {
-		buf = mmap(nullptr, bytes, PROT_READ, MAP_SHARED, fd, 0);
-		if (!buf) {
-			throw SystemException();
-		} else {
-			mapped[request] = { buf, bytes };
-		}
+		mapped[request] = { buf, bytes };
 	} catch (...) {
-		if (buf) {
-			munmap(buf, bytes);
-		}
+		::munmap(buf, bytes);
 		throw;
 	}
 }

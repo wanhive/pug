@@ -23,6 +23,7 @@
 #ifndef WH_DEVICE_JPEG_H_
 #define WH_DEVICE_JPEG_H_
 #include "Image.h"
+#include <wanhive/base/common/NonCopyable.h>
 
 /*! @namespace wanhive */
 namespace wanhive {
@@ -31,7 +32,7 @@ namespace wanhive {
  * @note Supported input formats: uncompressed RGB data; YUV420; YUYV; MJPG.
  * @note Caller should not manage the output buffer.
  */
-class Jpeg {
+class Jpeg final: private NonCopyable {
 public:
 	/**
 	 * Constructor: sets up the jpeg converter.
@@ -61,6 +62,7 @@ private:
 	void fromYUV420(const RawImage &input, Image &output);
 	void fromMJPG(const RawImage &input, Image &output);
 	void provision(unsigned long capacity);
+	void adjust(unsigned char *original) noexcept;
 public:
 	/*! Default image quality */
 	static constexpr unsigned int QUALITY = 90;

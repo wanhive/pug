@@ -44,7 +44,6 @@
 #include <wanhive/base/common/Exception.h>
 #include <wanhive/base/Timer.h>
 #include <cmath>
-#include <cstring>
 
 #define BIT_MASK(x) (1UL << (x))
 #define REG_MASK(sbit,nbits) ~((~(~0UL << (nbits))) << (sbit))

@@ -28,7 +28,6 @@
 #include <sys/ioctl.h>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 
 namespace {
 

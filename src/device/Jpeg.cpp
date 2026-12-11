@@ -20,15 +20,6 @@
  *
  */
 
-/*
- * This file incorporates work covered by the following copyright and
- * permission notice:
- *
- * SPDX-License-Identifier: BSD-2-Clause
- * Copyright (C) 2020, Raspberry Pi (Trading) Ltd.
- *
- */
-
 #include "Jpeg.h"
 #include <wanhive/base/common/Exception.h>
 #include <wanhive/base/common/Memory.h>

@@ -11,10 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update peripheral communication (I2C, SPI, UART) APIs.
 - Apply steady-state temperature offset in **BME68x** and **BME69x** drivers.
+- Improve device driver stability.
 
 ### Fixed
 
-- **MLX90640** soft reset.
+- Validate the values read from the external device registers.
+- Buffer overflow in MLX90640 driver.
 
 ## [2.1.0] - 2026-11-11
 

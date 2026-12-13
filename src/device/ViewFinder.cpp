@@ -89,8 +89,9 @@ bool ViewFinder::capture(Image &image, unsigned int quality) {
 bool ViewFinder::capture(libcamera::Request *request, RawImage &image) noexcept {
 	try {
 		const auto &data = mapped.at(request);
-		/* Configure metadata first to determine actual payload bytesused */
 		captured.raw.size = 0;
+		//-----------------------------------------------------------------
+		/* Configure metadata first to determine actual payload bytesused */
 		auto &buffers = request->buffers();
 		for (auto &buffer : buffers) {
 			auto &cfg = buffer.first->configuration();
@@ -107,7 +108,7 @@ bool ViewFinder::capture(libcamera::Request *request, RawImage &image) noexcept 
 		if (captured.raw.size == 0 || captured.raw.size > data.second) {
 			captured.raw.size = data.second;
 		}
-
+		//-----------------------------------------------------------------
 		/* Copy the mapped data */
 		provision(captured.raw.size);
 		::memcpy(captured.raw.data, data.first, captured.raw.size);
@@ -188,7 +189,7 @@ void ViewFinder::acquire() {
 
 void ViewFinder::configure(unsigned int height, unsigned int width) {
 	constexpr libcamera::PixelFormat preferred[] = { libcamera::formats::YUV420,
-			libcamera::formats::YUYV, libcamera::formats::MJPEG };
+			libcamera::formats::MJPEG, libcamera::formats::YUYV };
 
 	auto configured { false };
 	for (const auto &fmt : preferred) {

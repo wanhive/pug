@@ -92,7 +92,7 @@ uint16_t MLX9064x::readReg(uint16_t command) const {
 
 void MLX9064x::readReg(uint16_t command, uint16_t count, uint16_t *data) const {
 	constexpr unsigned MAX_BYTES = 4096;
-	unsigned int bytes = count * 2;
+	unsigned int bytes { count * 2U };
 
 	if (!bytes) {
 		return;
@@ -102,9 +102,10 @@ void MLX9064x::readReg(uint16_t command, uint16_t count, uint16_t *data) const {
 		throw Exception(EX_ARGUMENT);
 	}
 
-	i2c_rdwr_ioctl_data iodata { };
+	uint8_t cmd[2] = { static_cast<uint8_t>(command >> 8),
+			static_cast<uint8_t>(command & 0xFF) };
+
 	i2c_msg msgs[2] { };
-	uint8_t cmd[2] = { (uint8_t) (command >> 8), (uint8_t) (command & 0xFF) };
 	msgs[0].addr = getAddress();
 	msgs[0].flags = 0;
 	msgs[0].len = 2;
@@ -113,8 +114,9 @@ void MLX9064x::readReg(uint16_t command, uint16_t count, uint16_t *data) const {
 	msgs[1].addr = getAddress();
 	msgs[1].flags = I2C_M_RD;
 	msgs[1].len = bytes;
-	msgs[1].buf = (uint8_t*) data;
+	msgs[1].buf = reinterpret_cast<uint8_t*>(data);
 
+	i2c_rdwr_ioctl_data iodata { };
 	iodata.msgs = msgs;
 	iodata.nmsgs = 2;
 
@@ -128,16 +130,17 @@ void MLX9064x::readReg(uint16_t command, uint16_t count, uint16_t *data) const {
 }
 
 void MLX9064x::writeReg(uint16_t command, uint16_t data) const {
-	i2c_rdwr_ioctl_data iodata { };
-	i2c_msg msg { };
+	uint8_t cmd[8] = { static_cast<uint8_t>(command >> 8),
+			static_cast<uint8_t>(command & 0xFF),
+			static_cast<uint8_t>(data >> 8), static_cast<uint8_t>(data & 0xFF) };
 
-	uint8_t cmd[8] = { (uint8_t) (command >> 8), (uint8_t) (command & 0xFF),
-			(uint8_t) (data >> 8), (uint8_t) (data & 0xFF) };
+	i2c_msg msg { };
 	msg.addr = getAddress();
 	msg.flags = 0;
 	msg.len = 4;
 	msg.buf = cmd;
 
+	i2c_rdwr_ioctl_data iodata { };
 	iodata.msgs = &msg;
 	iodata.nmsgs = 1;
 

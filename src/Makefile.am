@@ -30,15 +30,25 @@ WH_PUG_HDRS = wanhive-pug.h
 
 # --- SOURCE FILES DECLARATIONS END ---
 
+AM_CPPFLAGS = \
+	$(WHUB_CFLAGS) \
+	$(LIBCAM_CFLAGS) \
+	$(LIBGPS_CFLAGS) \
+	$(LIBJPEG_CFLAGS)
+
 AM_CXXFLAGS = -Wall -Werror
 
 lib_LTLIBRARIES = libwanhive-pug.la
-libwanhive_pug_la_CXXFLAGS = $(AM_CXXFLAGS) @WHUB_CFLAGS@ @LIBCAM_CFLAGS@
+libwanhive_pug_la_CXXFLAGS = $(AM_CXXFLAGS)
 # https://www.gnu.org/software/libtool/manual/html_node/Updating-version-info.html
 libwanhive_pug_la_LDFLAGS = -version-info @WH_LIB_VERSION@
 libwanhive_pug_la_SOURCES = $(WH_PUG_HDRS) $(WH_PHY_HDRS) $(WH_DRIV_HDRS) \
 	$(WH_DEVICE_HDRS) $(WH_PHY_SRCS) $(WH_DRIV_SRCS) $(WH_DEVICE_SRCS)
-libwanhive_pug_la_LIBADD = @WHUB_LIBS@ @LIBCAM_LIBS@
+libwanhive_pug_la_LIBADD = \
+	$(WHUB_LIBS) \
+	$(LIBCAM_LIBS) \
+	$(LIBGPS_LIBS) \
+	$(LIBJPEG_LIBS)
 
 # --- Library headers ---
 # https://www.gnu.org/software/automake/manual/html_node/Uniform.html

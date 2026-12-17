@@ -30,19 +30,19 @@ AM_PROG_AR
 
 # Checks for libraries.
 LT_INIT
-AC_CHECK_LIB([gps], [gps_stream], , [AC_MSG_ERROR([libgps not found.])])
 AC_CHECK_LIB([i2c], [i2c_smbus_process_call], , [AC_MSG_ERROR([libi2c not found.])])
-AC_CHECK_LIB([jpeg], [jpeg_std_error], , [AC_MSG_ERROR([libjpeg not found.])])
 AC_CHECK_LIB([m], [sqrt], , [AC_MSG_ERROR([libm not found.])])
 
 # Check for packages.
-WHUB_VERSION=18.0.0
-AC_SUBST(WHUB_VERSION)
+WHUB_VERSION=20.0.0
+AC_SUBST([WHUB_VERSION])
 LIBCAM_VERSION=0.7.0
-AC_SUBST(LIBCAM_VERSION)
+AC_SUBST([LIBCAM_VERSION])
 
 PKG_CHECK_MODULES([WHUB], [wanhive >= $WHUB_VERSION], , [AC_MSG_ERROR([libwanhive not found.])])
 PKG_CHECK_MODULES([LIBCAM], [libcamera >= $LIBCAM_VERSION], , [AC_MSG_ERROR([libcamera not found.])])
+PKG_CHECK_MODULES([LIBGPS], [libgps], , [AC_MSG_ERROR([libgps not found.])])
+PKG_CHECK_MODULES([LIBJPEG], [libjpeg], , [AC_MSG_ERROR([libjpeg not found.])])
 
 # Checks for header files.
 AC_CHECK_HEADERS([sys/ioctl.h termios.h unistd.h], , [AC_MSG_ERROR([Header files missing.])])

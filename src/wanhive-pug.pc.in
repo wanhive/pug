@@ -8,7 +8,8 @@ Name: @PACKAGE@
 Description: Wanhive Pug physical computing library
 URL: @PACKAGE_URL@
 Version: @VERSION@
-Requires.private: wanhive >= @WHUB_VERSION@ libcamera >= @LIBCAM_VERSION@
-Cflags: -I${includedir} @WHUB_CFLAGS@ @LIBCAM_CFLAGS@
+Requires: wanhive >= @WHUB_VERSION@ libcamera >= @LIBCAM_VERSION@ libgps
+Requires.private: libjpeg
+Cflags: -I${includedir}
 Libs: -L${libdir} -lwanhive-pug
-Libs.private: -lm -ljpeg -li2c -lgps
+Libs.private: -lm -li2c
